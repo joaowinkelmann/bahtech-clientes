@@ -28,3 +28,19 @@ export const CustomerBody = t.Object({
   phone: t.String({ maxLength: 20 }),
   address: AddressBody,
 });
+
+/**
+ * IP do cliente. Atrás do proxy (TRUST_PROXY=true) vem do X-Real-IP que o nginx define;
+ * sem isso, todo mundo seria 127.0.0.1 e o limitador por IP viraria global.
+ */
+export function clientIp(
+  c: { config: { trustProxy: boolean } },
+  request: Request,
+  server: { requestIP(r: Request): { address: string } | null } | null | undefined,
+): string | null {
+  if (c.config.trustProxy) {
+    const real = request.headers.get('x-real-ip')?.trim();
+    if (real && /^[0-9a-f.:]{3,45}$/i.test(real)) return real;
+  }
+  return server?.requestIP(request)?.address ?? null;
+}

@@ -1,4 +1,4 @@
-import { bigserial, boolean, integer, jsonb, smallint, pgEnum, pgTable, text, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';
+import { bigint, bigserial, boolean, integer, jsonb, smallint, pgEnum, pgTable, text, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';
 
 export const customerStatus = pgEnum('customer_status', ['PENDING', 'ACTIVE', 'SUSPENDED', 'INACTIVE']);
 export const userRole = pgEnum('user_role', ['ADMIN', 'MODERATOR', 'VIEWER']);
@@ -91,4 +91,13 @@ export const featureFlagRollouts = pgTable('feature_flag_rollouts', {
   stage: varchar('stage', { length: 8 }).notNull(),
   percent: smallint('percent').notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const mfaFactors = pgTable('mfa_factors', {
+  subject: varchar('subject', { length: 64 }).primaryKey(),
+  secretEnc: text('secret_enc').notNull(),
+  enabled: boolean('enabled').notNull(),
+  lastStep: bigint('last_step', { mode: 'number' }).notNull(),
+  recoveryHashes: text('recovery_hashes').array().notNull(),
+  enabledAt: timestamp('enabled_at', { withTimezone: true }),
 });

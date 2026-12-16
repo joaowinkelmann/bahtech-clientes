@@ -1,4 +1,5 @@
 import { Elysia, t } from 'elysia';
+import { clientIp } from '../../Shared/Interfaces/Http';
 import type { Container } from '../../container';
 import { authPlugin } from '../../Identity/Interfaces/AuthPlugin';
 import { ForbiddenError } from '../../Shared/Domain/DomainError';
@@ -22,7 +23,7 @@ export const customerRoutes = (c: Container) =>
     })
     .resolve(({ actor, authVia, server, request }) => ({
       me: actor!,
-      meta: { via: authVia, ip: server?.requestIP(request)?.address ?? null },
+      meta: { via: authVia, ip: clientIp(c, request, server) },
     }))
     .get(
       '/customers',

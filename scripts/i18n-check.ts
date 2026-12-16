@@ -50,6 +50,8 @@ for await (const f of new Glob('**/*.{ts,tsx}').scan(ROOT)) {
     let jsx = line;
     for (let k = 0; k < 3; k++) jsx = jsx.replace(/\{[^{}]*\}/g, ' ');
     jsx = jsx.replace(/\b[A-Za-z_]\w*<[^<>]*>\s*\(/g, ' ');
+    // "=>" de arrow function não abre texto de JSX (ex.: () => Promise<void>).
+    jsx = jsx.replace(/=>/g, ' ⇒ ');
     for (const m of jsx.matchAll(JSX_TEXT)) {
       const text = m[1].trim();
       if (/[=;&|]|=>|\)\s*$/.test(text) || /^[\p{P}\s\d·]+$/u.test(text)) continue; // código TS, não texto de UI

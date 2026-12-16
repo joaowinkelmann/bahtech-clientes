@@ -1,4 +1,4 @@
-import { Activity, Cpu, Database, FlaskConical, Gift, Undo2, LoaderCircle, MemoryStick, Receipt, RefreshCw, Rocket, Server, Shield, ToggleRight, Users, Wallet } from 'lucide-react';
+import { Activity, Cpu, Database, Copy, FlaskConical, Gift, KeyRound, ShieldCheck, Undo2, LoaderCircle, MemoryStick, Receipt, RefreshCw, Rocket, Server, Shield, ToggleRight, Users, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useT, type MessageKey } from '../i18n';
 import { api, CHANNELS, money, PLANS, type Channel, type BillingSettings, type FlagInfo, type PaidPlan, type PaymentRow, type Plan, type SystemOverview } from '../lib/api';
@@ -19,11 +19,11 @@ const TONE = { ok: 'bg-ok', degraded: 'bg-warn', down: 'bg-danger' } as const;
 
 export function Console(props: { open: boolean; onClose: () => void; toast: (text: string, tone?: 'ok' | 'error') => void }) {
   const { t } = useT();
-  const [tab, setTab] = useState<'system' | 'flags' | 'releases' | 'billing'>('system');
+  const [tab, setTab] = useState<'system' | 'flags' | 'releases' | 'billing' | 'security'>('system');
   return (
     <Dialog open={props.open} onClose={props.onClose} side wide title={t('console.title')} description={t('console.subtitle')}>
       <div className="-mt-1 mb-5 flex gap-1 rounded-xl bg-idle-soft p-1" role="tablist">
-        {(['system', 'flags', 'releases', 'billing'] as const).map((k) => (
+        {(['system', 'flags', 'releases', 'billing', 'security'] as const).map((k) => (
           <button
             key={k}
             role="tab"
@@ -33,11 +33,11 @@ export function Console(props: { open: boolean; onClose: () => void; toast: (tex
               tab === k ? 'bg-surface text-ink shadow-[0_1px_2px_oklch(0.2_0.03_265/0.12)]' : 'text-ink-3 hover:text-ink-2'
             }`}
           >
-            {k === 'system' ? <Server size={14} /> : k === 'flags' ? <ToggleRight size={14} /> : k === 'releases' ? <Rocket size={14} /> : <Wallet size={14} />} {t(`console.tab.${k}`)}
+            {k === 'system' ? <Server size={14} /> : k === 'flags' ? <ToggleRight size={14} /> : k === 'releases' ? <Rocket size={14} /> : k === 'billing' ? <Wallet size={14} /> : <KeyRound size={14} />} {t(`console.tab.${k}`)}
           </button>
         ))}
       </div>
-      {props.open && (tab === 'system' ? <SystemTab /> : tab === 'flags' ? <FlagsTab toast={props.toast} /> : tab === 'releases' ? <ReleasesTab toast={props.toast} /> : <BillingTab toast={props.toast} />)}
+      {props.open && (tab === 'system' ? <SystemTab /> : tab === 'flags' ? <FlagsTab toast={props.toast} /> : tab === 'releases' ? <ReleasesTab toast={props.toast} /> : tab === 'billing' ? <BillingTab toast={props.toast} /> : <SecurityTab toast={props.toast} />)}
     </Dialog>
   );
 }
@@ -609,6 +609,96 @@ function ChannelPicker({ value, onChange, label }: { value: Channel; onChange: (
           {t(`channel.${c}`)}
         </button>
       ))}
+    </div>
+  );
+}
+
+type MfaStatus = Awaited<ReturnType<typeof api.mfaStatus>>;
+type MfaEnroll = Awaited<ReturnType<typeof api.mfaEnroll>>;
+
+function SecurityTab({ toast }: { toast: (text: string, tone?: 'ok' | 'error') => void }) {
+  const { t, locale } = useT();
+  const [status, setStatus] = useState<MfaStatus | null>(null);
+  const [enroll, setEnroll] = useState<MfaEnroll | null>(null);
+  const [codes, setCodes] = useState<string[] | null>(null);
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(() => api.mfaStatus().then(setStatus).catch(() => toast(t('common.failed'), 'error')), []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    try {
+      await fn();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : t('common.failed'), 'error');
+    } finally {
+      setBusy(false);
+      setCode('');
+    }
+  };
+
+  if (!status) return <LoaderCircle className="animate-spin text-ink-3" />;
+  return (
+    <div>
+      <Section icon={KeyRound} title={t('mfa.title')} aside={status.enabled ? t('mfa.on') : t('mfa.off')}>
+        <p className="mb-4 text-[13px] text-ink-2">{t('mfa.intro')}</p>
+        {codes ? (
+          <div className="grid gap-3">
+            <p className="font-medium">{t('mfa.recoveryTitle')}</p>
+            <p className="text-[13px] text-ink-2">{t('mfa.recoveryHint')}</p>
+            <ul className="code grid grid-cols-2 gap-2 rounded-xl border border-line p-4 text-[13px]">
+              {codes.map((c) => <li key={c}>{c}</li>)}
+            </ul>
+            <div className="flex gap-2">
+              <button className="btn btn-ghost btn-sm" onClick={() => navigator.clipboard?.writeText(codes.join('\n')).then(() => toast(t('upgrade.copied')))}>
+                <Copy size={14} /> {t('upgrade.copy')}
+              </button>
+              <button className="btn btn-primary btn-sm" onClick={() => { setCodes(null); void load(); }}>{t('mfa.saved')}</button>
+            </div>
+          </div>
+        ) : status.enabled ? (
+          <div className="grid gap-3">
+            <p className="flex items-center gap-2 text-[13.5px]">
+              <span className="size-2 rounded-full bg-ok" aria-hidden />
+              {t('mfa.activeSince', { date: new Date(status.enabledAt!).toLocaleDateString(locale), count: status.recoveryCodesLeft })}
+            </p>
+            <div className="flex flex-wrap items-end gap-2">
+              <Field label={t('mfa.codeToDisable')}>
+                <input className="input num w-44 tracking-[0.2em]" autoComplete="one-time-code" maxLength={11} value={code} onChange={(e) => setCode(e.target.value.trim())} />
+              </Field>
+              <button className="btn btn-danger" disabled={busy || code.length < 6} onClick={() => run(async () => { await api.mfaDisable(code); toast(t('mfa.disabled')); await load(); })}>
+                {t('mfa.disable')}
+              </button>
+            </div>
+          </div>
+        ) : enroll ? (
+          <div className="grid gap-4 sm:grid-cols-[auto_1fr] sm:items-start">
+            <img src={enroll.qr} alt={t('mfa.qrAlt')} className="size-44 rounded-xl border border-line bg-white p-2" />
+            <div className="grid gap-3">
+              <ol className="list-decimal space-y-1 pl-5 text-[13px] text-ink-2">
+                <li>{t('mfa.step1')}</li>
+                <li>{t('mfa.step2')}</li>
+              </ol>
+              <p className="text-[12px] text-ink-3">{t('mfa.manual')} <span className="code break-all text-ink-2">{enroll.secret}</span></p>
+              <div className="flex flex-wrap items-end gap-2">
+                <Field label={t('mfa.code')}>
+                  <input className="input num w-36 tracking-[0.2em]" autoComplete="one-time-code" inputMode="numeric" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} autoFocus />
+                </Field>
+                <button className="btn btn-primary" disabled={busy || code.length !== 6} onClick={() => run(async () => { const r = await api.mfaConfirm(code); setEnroll(null); setCodes(r.recoveryCodes); toast(t('mfa.enabled')); })}>
+                  {t('mfa.confirm')}
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <button className="btn btn-primary" disabled={busy} onClick={() => run(async () => setEnroll(await api.mfaEnroll()))}>
+            <ShieldCheck size={15} /> {t('mfa.enable')}
+          </button>
+        )}
+      </Section>
     </div>
   );
 }

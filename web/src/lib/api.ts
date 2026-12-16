@@ -59,8 +59,12 @@ export class ApiError extends Error {
   }
 }
 
+/** Prefixo do app (ex.: "/batech"): a SPA vive sempre na raiz do seu caminho. */
+export const BASE = new URL('.', document.baseURI).pathname.replace(/\/$/, '');
+export const url = (path: string) => `${BASE}${path}`;
+
 async function req<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const res = await fetch(path, {
+  const res = await fetch(url(path), {
     method,
     credentials: 'same-origin',
     headers: body === undefined ? {} : { 'content-type': 'application/json' },
@@ -75,7 +79,12 @@ async function req<T>(method: string, path: string, body?: unknown): Promise<T> 
 export const api = {
   version: () => req<{ version: string; commit: string; builtAt: string; environment: string }>('GET', '/api/version'),
   me: () => req<Session>('GET', '/api/auth/me'),
-  login: (username: string, password: string) => req<Session>('POST', '/api/auth/login', { username, password }),
+  login: (username: string, password: string) => req<Session | { mfaRequired: true; challenge: string }>('POST', '/api/auth/login', { username, password }),
+  mfaLogin: (challenge: string, code: string) => req<Session>('POST', '/api/auth/mfa', { challenge, code }),
+  mfaStatus: () => req<{ enabled: boolean; enabledAt: string | null; recoveryCodesLeft: number }>('GET', '/api/auth/mfa/status'),
+  mfaEnroll: () => req<{ secret: string; otpauthUri: string; qr: string }>('POST', '/api/auth/mfa/enroll'),
+  mfaConfirm: (code: string) => req<{ recoveryCodes: string[] }>('POST', '/api/auth/mfa/confirm', { code }),
+  mfaDisable: (code: string) => req<{ ok: true }>('POST', '/api/auth/mfa/disable', { code }),
   logout: () => req('POST', '/api/auth/logout'),
   list: (q: Record<string, string | number | undefined>) => {
     const p = new URLSearchParams();
@@ -102,7 +111,7 @@ export const api = {
   payments: () => req<PaymentRow[]>('GET', '/api/admin/billing/payments'),
   grantTrial: (userId: string, plan: PaidPlan, days: number) => req('POST', '/api/admin/billing/trials', { userId, plan, days }),
   setPlan: (id: string, plan: Plan) => req('PUT', `/api/users/${id}/plan`, { plan }),
-  exportUrl: '/api/customers/export.csv',
+  exportUrl: url('/api/customers/export.csv'),
   cep: (cep: string) => req<{ street: string; district: string; city: string; state: string }>('GET', `/api/cep/${cep}`),
 };
 

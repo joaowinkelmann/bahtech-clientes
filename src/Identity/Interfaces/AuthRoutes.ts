@@ -1,4 +1,7 @@
 import { Elysia, t } from 'elysia';
+import QRCode from 'qrcode';
+import { clientIp } from '../../Shared/Interfaces/Http';
+import type { Actor } from '../Domain/Role';
 import type { Container } from '../../container';
 import { permissionsOf, ROLE_LABEL } from '../Domain/Role';
 import { authPlugin, SESSION_COOKIE } from './AuthPlugin';
@@ -22,25 +25,35 @@ class IpLimiter {
 export const authRoutes = (c: Container, ipLimiter = new IpLimiter(Number(process.env.LOGIN_RATE_LIMIT ?? 10))) =>
   new Elysia({ prefix: '/api/auth' })
     .use(authPlugin(c))
-    .post(
-      '/login',
-      async ({ body, jwt, cookie, server, request, set }) => {
-        const ip = server?.requestIP(request)?.address ?? null;
-        if (!ipLimiter.allow(ip ?? 'unknown')) {
-          set.status = 429;
-          return { error: 'Muitas tentativas. Aguarde um minuto.' };
-        }
-        const actor = await c.auth.login(body.username, body.password, ip);
+    .derive(({ jwt, cookie }) => ({
+      startSession: async (actor: Actor, issueToken?: boolean) => {
         const token = await jwt.sign({ sub: actor.id, role: actor.role });
         cookie[SESSION_COOKIE].set({
           value: token,
           httpOnly: true,
           sameSite: 'strict',
           secure: c.config.isProd,
-          path: '/',
+          path: c.config.basePath || '/',
           maxAge: c.config.jwtTtlMinutes * 60,
         });
-        return { actor, roleLabel: ROLE_LABEL[actor.role], permissions: permissionsOf(actor.role), plan: actor.plan ?? 'FREE', flags: await c.flags.evaluate(actor), token: body.issueToken ? token : undefined };
+        return { actor, roleLabel: ROLE_LABEL[actor.role], permissions: permissionsOf(actor.role), plan: actor.plan ?? 'FREE', flags: await c.flags.evaluate(actor), token: issueToken ? token : undefined };
+      },
+    }))
+    .post(
+      '/login',
+      async ({ body, jwt, server, request, set, startSession }) => {
+        const ip = clientIp(c, request, server);
+        if (!ipLimiter.allow(ip ?? 'unknown')) {
+          set.status = 429;
+          return { error: 'Muitas tentativas. Aguarde um minuto.' };
+        }
+        const actor = await c.auth.login(body.username, body.password, ip);
+        if (await c.mfa.isEnabled(actor.id)) {
+          // Senha certa, falta o segundo fator: devolve um desafio de 5 min que não serve como sessão.
+          const challenge = await jwt.sign({ sub: actor.id, typ: 'mfa', exp: Math.floor(Date.now() / 1000) + 300 });
+          return { mfaRequired: true, challenge };
+        }
+        return startSession(actor, body.issueToken);
       },
       {
         body: t.Object({
@@ -51,8 +64,53 @@ export const authRoutes = (c: Container, ipLimiter = new IpLimiter(Number(proces
         detail: { tags: ['Auth'], summary: 'Login (cookie httpOnly; issueToken=true devolve Bearer para API/MCP)' },
       },
     )
+    .post(
+      '/mfa',
+      async ({ body, jwt, server, request, set, startSession }) => {
+        const ip = clientIp(c, request, server);
+        if (!ipLimiter.allow(ip ?? 'unknown')) {
+          set.status = 429;
+          return { error: 'Muitas tentativas. Aguarde um minuto.' };
+        }
+        const payload = await jwt.verify(body.challenge);
+        if (!payload || payload.typ !== 'mfa' || typeof payload.sub !== 'string') {
+          set.status = 401;
+          return { error: 'Desafio expirado. Entre de novo.' };
+        }
+        const actor = await c.auth.resolve(payload.sub);
+        if (!actor || !(await c.mfa.verify(actor.id, body.code))) {
+          await c.audit.record({ at: new Date(), actor: actor ?? { id: 'anonymous', name: '?', role: 'VIEWER' }, action: 'mfa.failed', entityType: 'auth', entityId: payload.sub, before: null, after: null, changes: [], reason: null, via: 'web', ip });
+          set.status = 401;
+          return { error: 'Código inválido' };
+        }
+        return startSession(actor, body.issueToken);
+      },
+      {
+        body: t.Object({ challenge: t.String({ maxLength: 2048 }), code: t.String({ maxLength: 32 }), issueToken: t.Optional(t.Boolean()) }),
+        detail: { tags: ['Auth'], summary: 'Segundo fator (TOTP ou código de recuperação)' },
+      },
+    )
+    .get('/mfa/status', ({ actor, set }) => {
+      if (!actor) return ((set.status = 401), { error: 'Não autenticado' });
+      return c.mfa.status(actor);
+    }, { detail: { tags: ['Auth'] } })
+    .post('/mfa/enroll', async ({ actor, set }) => {
+      if (!actor) return ((set.status = 401), { error: 'Não autenticado' });
+      const { secret, otpauthUri } = await c.mfa.beginEnroll(actor);
+      const qrSvg = await QRCode.toString(otpauthUri, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
+      return { secret, otpauthUri, qr: `data:image/svg+xml;base64,${Buffer.from(qrSvg).toString('base64')}` };
+    }, { detail: { tags: ['Auth'], summary: 'Gera segredo TOTP e QR (ativa só após confirmar)' } })
+    .post('/mfa/confirm', async ({ actor, body, set }) => {
+      if (!actor) return ((set.status = 401), { error: 'Não autenticado' });
+      return c.mfa.confirmEnroll(actor, body.code);
+    }, { body: t.Object({ code: t.String({ maxLength: 16 }) }), detail: { tags: ['Auth'] } })
+    .post('/mfa/disable', async ({ actor, body, set }) => {
+      if (!actor) return ((set.status = 401), { error: 'Não autenticado' });
+      await c.mfa.disable(actor, body.code);
+      return { ok: true };
+    }, { body: t.Object({ code: t.String({ maxLength: 32 }) }), detail: { tags: ['Auth'] } })
     .post('/logout', ({ cookie }) => {
-      cookie[SESSION_COOKIE].remove();
+      cookie[SESSION_COOKIE].set({ value: '', path: c.config.basePath || '/', maxAge: 0, httpOnly: true, sameSite: 'strict', secure: c.config.isProd });
       return { ok: true };
     }, { detail: { tags: ['Auth'] } })
     .get('/me', async ({ actor, set }) => {

@@ -5,7 +5,7 @@ import { UpgradeDialog } from './components/Upgrade';
 import { CustomerForm } from './components/CustomerForm';
 import { I18nProvider, LOCALES, useT, type Locale, type MessageKey } from './i18n';
 import { Dialog, Field, StatusPill, Toasts } from './components/ui';
-import { api, ApiError, type Action, type AuditEntry, type Customer, type Session, type Status } from './lib/api';
+import { api, ApiError, url, type Action, type AuditEntry, type Customer, type Session, type Status } from './lib/api';
 import { maskCpf } from './lib/masks';
 import { useTheme } from './lib/theme';
 
@@ -73,7 +73,7 @@ function Root() {
   const loggedIn = !!session;
   useEffect(() => {
     if (!loggedIn) return;
-    const es = new EventSource('/api/events');
+    const es = new EventSource(url('/api/events'));
     let timer: ReturnType<typeof setTimeout> | undefined;
     es.addEventListener('flags', () => {
       clearTimeout(timer);
@@ -100,6 +100,8 @@ function Login({ onLogin }: { onLogin: (s: Session) => void }) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [challenge, setChallenge] = useState<string | null>(null);
+  const [code, setCode] = useState('');
   return (
     <main className="grid min-h-[calc(100dvh-56px)] place-items-center px-4">
       <form
@@ -109,7 +111,13 @@ function Login({ onLogin }: { onLogin: (s: Session) => void }) {
           setBusy(true);
           setError('');
           try {
-            onLogin(await api.login(username, password));
+            if (challenge) return onLogin(await api.mfaLogin(challenge, code));
+            const r = await api.login(username, password);
+            if ('mfaRequired' in r) {
+              setChallenge(r.challenge);
+              return;
+            }
+            onLogin(r);
           } catch (err) {
             setError(err instanceof Error ? err.message : t('login.failed'));
           } finally {
@@ -119,13 +127,25 @@ function Login({ onLogin }: { onLogin: (s: Session) => void }) {
       >
         <div className="mb-7 flex items-center justify-between gap-2.5">
           <span className="flex items-center gap-2.5">
-            <img src="/icon.svg" alt="" className="size-8" />
+            <img src="./icon.svg" alt="" className="size-8" />
             <span className="text-[15px] font-semibold tracking-[-0.01em]">{t('app.name')}</span>
           </span>
           <LanguageSwitch />
         </div>
-        <h1 className="text-[22px] font-semibold tracking-[-0.02em]">{t('login.title')}</h1>
-        <p className="mt-1 text-ink-2">{t('login.subtitle')}</p>
+        <h1 className="text-[22px] font-semibold tracking-[-0.02em]">{t(challenge ? 'mfa.loginTitle' : 'login.title')}</h1>
+        <p className="mt-1 text-ink-2">{t(challenge ? 'mfa.loginSubtitle' : 'login.subtitle')}</p>
+        {challenge ? (
+          <div className="mt-6 grid gap-4">
+            <Field label={t('mfa.code')} hint={t('mfa.codeHint')}>
+              <input className="input num tracking-[0.2em]" autoComplete="one-time-code" inputMode="text" maxLength={11} value={code} onChange={(e) => setCode(e.target.value.trim())} autoFocus />
+            </Field>
+            {error && <p className="text-[13px] text-danger" role="alert">{error}</p>}
+            <button className="btn btn-primary h-10" disabled={busy || code.length < 6}>
+              {busy && <LoaderCircle size={15} className="animate-spin" />} {t('mfa.verify')}
+            </button>
+            <button type="button" className="btn btn-ghost h-10" onClick={() => { setChallenge(null); setCode(''); setError(''); }}>{t('common.back')}</button>
+          </div>
+        ) : (
         <div className="mt-6 grid gap-4">
           <Field label={t('login.username')}>
             <input className="input" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} autoFocus />
@@ -138,6 +158,7 @@ function Login({ onLogin }: { onLogin: (s: Session) => void }) {
             {busy && <LoaderCircle size={15} className="animate-spin" />} {t('login.submit')}
           </button>
         </div>
+        )}
       </form>
     </main>
   );
@@ -224,7 +245,7 @@ function Backoffice({ session, onLogout, onRefresh }: { session: Session; onLogo
     <div className="mx-auto flex min-h-[calc(100dvh-56px)] max-w-[1240px] flex-col px-4 pb-6 sm:px-6">
       <header className="flex items-center justify-between gap-3 py-4">
         <div className="flex items-center gap-2.5">
-          <img src="/icon.svg" alt="" className="size-7" />
+          <img src="./icon.svg" alt="" className="size-7" />
           <span className="text-[15px] font-semibold tracking-[-0.01em]">{t('app.name')}</span>
         </div>
         <div className="flex items-center gap-2">

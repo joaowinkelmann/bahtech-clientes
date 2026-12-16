@@ -10,6 +10,10 @@ import { AuthService } from './Identity/Application/AuthService';
 import { UserService } from './Identity/Application/UserService';
 import { DrizzleUserRepository } from './Identity/Infrastructure/DrizzleUserRepository';
 import { InMemoryUserRepository } from './Identity/Infrastructure/InMemoryUserRepository';
+import { MfaService } from './Identity/Application/MfaService';
+import { InMemoryMfaStore } from './Identity/Infrastructure/InMemoryMfaStore';
+import { DrizzleMfaStore } from './Identity/Infrastructure/DrizzleMfaStore';
+import type { MfaStore } from './Identity/Domain/Mfa';
 import { FlagdProvider } from '@openfeature/flagd-provider';
 import { FlagService } from './Flags/Application/FlagService';
 import { DrizzleFlagStore } from './Flags/Infrastructure/DrizzleFlagStore';
@@ -38,6 +42,7 @@ export interface Container {
   cep: CepLookup;
   flags: FlagService;
   billing: BillingService;
+  mfa: MfaService;
   gateway: PaymentGateway;
   system: SystemService;
   metrics: RequestMetrics;
@@ -67,7 +72,9 @@ export async function buildContainer(config: Config, overrides: { cep?: CepLooku
     const auth = await AuthService.create(userRepo, audit, { superAdmin: config.superAdmin });
     const billing = new BillingService(new InMemoryBillingRepository(), userRepo, gateway, audit);
     const flags = new FlagService(new InMemoryFlagStore(), audit, flagProvider());
+    const mfa = await buildMfa(new InMemoryMfaStore(), audit, config);
     return {
+      mfa,
       billing,
       gateway,
       config,
@@ -90,8 +97,10 @@ export async function buildContainer(config: Config, overrides: { cep?: CepLooku
   const pg = new PostgresProbe(config.databaseUrl, config.replicaUrls);
   const billing = new BillingService(new DrizzleBillingRepository(db), userRepo, gateway, audit);
   const flags = new FlagService(new DrizzleFlagStore(db), audit, flagProvider());
+  const mfa = await buildMfa(new DrizzleMfaStore(db), audit, config);
   const stopBus = await startPostgresFlagBus(config.databaseUrl, flags, (payload) => pool.query('SELECT pg_notify($1, $2)', ['bahtech_flags', payload]));
   return {
+    mfa,
     billing,
     gateway,
     config,
@@ -110,4 +119,12 @@ export async function buildContainer(config: Config, overrides: { cep?: CepLooku
       await pool.end();
     },
   };
+}
+
+async function buildMfa(store: MfaStore, audit: AuditLog, config: Config) {
+  if (config.mfa.resetSuperadmin) {
+    await store.remove('superadmin');
+    console.warn('SUPERADMIN_MFA_RESET=true: MFA do superadmin removido. Tire a variável do .env.');
+  }
+  return new MfaService(store, audit, { key: config.mfa.key, issuer: config.mfa.issuer });
 }

@@ -19,7 +19,8 @@ export const authPlugin = (c: Container) =>
       let actor: Actor | null = null;
       if (token) {
         const payload = await jwt.verify(token);
-        if (payload && typeof payload.sub === 'string') actor = await c.auth.resolve(payload.sub);
+        // Tokens de desafio MFA (typ=mfa) não são sessão.
+        if (payload && typeof payload.sub === 'string' && !payload.typ) actor = await c.auth.resolve(payload.sub);
       }
       return { actor, authVia: bearer ? ('api' as const) : ('web' as const) };
     });

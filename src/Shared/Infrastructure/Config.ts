@@ -9,6 +9,10 @@ export interface Config {
   metricsToken: string;
   flags: { provider: 'database' | 'flagd'; flagdHost: string; flagdPort: number };
   jwtSecret: string;
+  /** Subcaminho público (ex.: /batech) quando atrás de proxy reverso; vazio = raiz. */
+  basePath: string;
+  trustProxy: boolean;
+  mfa: { key: string; issuer: string; resetSuperadmin: boolean };
   payments: { provider: 'mercadopago' | 'fake' | 'disabled'; accessToken: string; publicKey: string; webhookSecret: string };
   jwtTtlMinutes: number;
   superAdmin: { username: string; password: string };
@@ -27,6 +31,8 @@ export function loadConfig(): Config {
     persistence: env('PERSISTENCE', 'postgres') === 'memory' ? 'memory' : 'postgres',
     databaseUrl: env('DATABASE_URL', 'postgresql://bahtech:bahtech@localhost:5432/bahtech')!,
     jwtSecret,
+    trustProxy: env('TRUST_PROXY', 'false') === 'true',
+    basePath: (env('BASE_PATH', '') ?? '').replace(/\/+$/, ''),
     replicaUrls: (env('DATABASE_REPLICA_URLS', '') ?? '').split(',').filter(Boolean),
     metricsToken: env('METRICS_TOKEN', '')!,
     flags: {
@@ -41,6 +47,13 @@ export function loadConfig(): Config {
       const provider = requested === 'mercadopago' && accessToken ? 'mercadopago' : requested === 'fake' && !isProd ? 'fake' : 'disabled';
       return { provider, accessToken, publicKey: env('MP_PUBLIC_KEY', '')!, webhookSecret: env('MP_WEBHOOK_SECRET', '')! } as const;
     })(),
+    mfa: {
+      // Chave de cifragem dos segredos TOTP. Sem ela, deriva do JWT_SECRET (trocar o JWT_SECRET invalida o MFA).
+      key: env('MFA_ENCRYPTION_KEY', '') || jwtSecret,
+      issuer: env('MFA_ISSUER', 'Bahtech Clientes')!,
+      // Break-glass: SUPERADMIN_MFA_RESET=true no boot remove o MFA do superadmin (quem tem o .env já tem a senha).
+      resetSuperadmin: env('SUPERADMIN_MFA_RESET', 'false') === 'true',
+    },
     jwtTtlMinutes: Number(env('JWT_TTL_MINUTES', '480')),
     superAdmin: { username: env('SUPERADMIN_USERNAME', '')!, password: env('SUPERADMIN_PASSWORD', '')! },
     corsOrigins: (env('CORS_ORIGINS', '') ?? '').split(',').filter(Boolean),
