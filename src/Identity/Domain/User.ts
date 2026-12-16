@@ -1,0 +1,38 @@
+import { DomainError } from '../../Shared/Domain/DomainError';
+import { Role } from './Role';
+
+export interface UserRecord {
+  id: string;
+  username: string;
+  name: string;
+  role: Role;
+  passwordHash: string;
+  active: boolean;
+  createdAt: Date;
+  lastLoginAt: Date | null;
+}
+
+export type UserView = Omit<UserRecord, 'passwordHash'>;
+
+export interface UserRepository {
+  findById(id: string): Promise<UserRecord | null>;
+  findByUsername(username: string): Promise<UserRecord | null>;
+  save(user: UserRecord): Promise<void>;
+  list(): Promise<UserRecord[]>;
+}
+
+export const normalizeUsername = (u: string) => (u ?? '').trim().toLowerCase();
+
+export function validateUsername(u: string): string {
+  const v = normalizeUsername(u);
+  if (!/^[a-z0-9._-]{3,32}$/.test(v)) throw new DomainError('Usuário deve ter 3 a 32 caracteres (letras, números, . _ -)', 'username');
+  return v;
+}
+
+export function validatePassword(p: string, field = 'password', min = 12): string {
+  if ((p ?? '').length < min) throw new DomainError(`A senha deve ter pelo menos ${min} caracteres`, field);
+  if (p.length > 256) throw new DomainError('Senha longa demais', field);
+  return p;
+}
+
+export const toUserView = ({ passwordHash: _omit, ...rest }: UserRecord): UserView => rest;
