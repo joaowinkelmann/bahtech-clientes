@@ -29,6 +29,7 @@ export interface Session {
   actor: { id: string; name: string; role: Role };
   roleLabel: string;
   permissions: string[];
+  flags: Record<string, boolean>;
 }
 
 export interface AuditEntry {
@@ -80,14 +81,42 @@ export const api = {
   update: (id: string, body: unknown) => req<Customer>('PUT', `/api/customers/${id}`, body),
   status: (id: string, action: Action, reason?: string) => req<Customer>('POST', `/api/customers/${id}/status`, { action, reason }),
   history: (id: string) => req<AuditEntry[]>('GET', `/api/customers/${id}/history`),
+  system: () => req<SystemOverview>('GET', '/api/admin/system'),
+  flags: () => req<FlagInfo[]>('GET', '/api/admin/flags'),
+  setFlag: (key: string, userId: string | null, enabled: boolean | null) => req<FlagInfo[]>('PUT', `/api/admin/flags/${key}`, { userId, enabled }),
+  users: () => req<{ id: string; username: string; name: string; role: Role; active: boolean }[]>('GET', '/api/users'),
+  exportUrl: '/api/customers/export.csv',
   cep: (cep: string) => req<{ street: string; district: string; city: string; state: string }>('GET', `/api/cep/${cep}`),
 };
 
-export const STATUS_LABEL: Record<Status, string> = {
-  PENDING: 'Pendente',
-  ACTIVE: 'Ativo',
-  SUSPENDED: 'Suspenso',
-  INACTIVE: 'Inativo',
-};
 
 export const UFS = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ');
+
+export interface FlagInfo {
+  key: string;
+  defaultEnabled: boolean;
+  overrides: { userId: string | null; enabled: boolean }[];
+}
+
+export interface DbNode {
+  name: string;
+  role: 'primary' | 'replica' | 'unknown';
+  up: boolean;
+  latencyMs: number | null;
+  version?: string;
+  connections?: number;
+  maxConnections?: number;
+  sizeBytes?: number;
+  replicationLagSeconds?: number | null;
+  replicas?: { client: string; state: string; lagBytes: number | null }[];
+  error?: string;
+}
+
+export interface SystemOverview {
+  status: 'ok' | 'degraded' | 'down';
+  app: { version: string; commit: string; builtAt: string; environment: string; persistence: string; bun: string; hostname: string };
+  container: { source: 'cgroup' | 'process'; cpuPercent: number | null; cpuLimitCores: number; memoryBytes: number; memoryLimitBytes: number | null; uptimeSeconds: number };
+  databases: DbNode[];
+  http: { windowSeconds: number; requests: number; errors5xx: number; p50Ms: number; p95Ms: number; topRoutes: { route: string; count: number }[] };
+  at: string;
+}

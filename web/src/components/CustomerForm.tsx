@@ -2,6 +2,7 @@ import { LoaderCircle } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { api, ApiError, UFS, type Customer, type FieldIssue } from '../lib/api';
 import { digits, maskCep, maskCpf, maskPhone } from '../lib/masks';
+import { useT, type MessageKey } from '../i18n';
 import { Dialog, Field } from './ui';
 
 const empty = { name: '', cpf: '', phone: '', cep: '', city: '', state: '', street: '', district: '', number: '', complement: '' };
@@ -23,21 +24,22 @@ function fromCustomer(c: Customer): Form {
 }
 
 /** Validação rápida no cliente; a regra de verdade é a do domínio no servidor. */
-function localErrors(f: Form): Record<string, string> {
-  const e: Record<string, string> = {};
-  if (f.name.trim().length < 2) e.name = 'Informe o nome do cliente';
-  if (digits(f.cpf).length !== 11) e.cpf = 'CPF deve ter 11 dígitos';
-  if (![10, 11].includes(digits(f.phone).length)) e.phone = 'Telefone com DDD';
-  if (digits(f.cep).length !== 8) e['address.cep'] = 'CEP deve ter 8 dígitos';
-  if (!f.city.trim()) e['address.city'] = 'Informe a cidade';
-  if (!f.state) e['address.state'] = 'Selecione o estado';
-  if (!f.street.trim()) e['address.street'] = 'Informe o endereço';
-  if (!f.district.trim()) e['address.district'] = 'Informe o bairro';
-  if (!f.number.trim()) e['address.number'] = 'Informe o número';
+function localErrors(f: Form): Record<string, MessageKey> {
+  const e: Record<string, MessageKey> = {};
+  if (f.name.trim().length < 2) e.name = 'form.err.name';
+  if (digits(f.cpf).length !== 11) e.cpf = 'form.err.cpf';
+  if (![10, 11].includes(digits(f.phone).length)) e.phone = 'form.err.phone';
+  if (digits(f.cep).length !== 8) e['address.cep'] = 'form.err.cep';
+  if (!f.city.trim()) e['address.city'] = 'form.err.city';
+  if (!f.state) e['address.state'] = 'form.err.state';
+  if (!f.street.trim()) e['address.street'] = 'form.err.street';
+  if (!f.district.trim()) e['address.district'] = 'form.err.district';
+  if (!f.number.trim()) e['address.number'] = 'form.err.number';
   return e;
 }
 
 export function CustomerForm(props: { open: boolean; editing: Customer | null; onClose: () => void; onSaved: (c: Customer, created: boolean) => void }) {
+  const { t } = useT();
   const [f, setF] = useState<Form>(empty);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
@@ -85,7 +87,7 @@ export function CustomerForm(props: { open: boolean; editing: Customer | null; o
 
   async function submit(e?: React.FormEvent) {
     e?.preventDefault();
-    const local = localErrors(f);
+    const local = Object.fromEntries(Object.entries(localErrors(f)).map(([k, v]) => [k, t(v)]));
     setErrors(local);
     if (Object.keys(local).length) return;
     setSaving(true);
@@ -102,7 +104,7 @@ export function CustomerForm(props: { open: boolean; editing: Customer | null; o
     } catch (err) {
       if (err instanceof ApiError && err.details.length) {
         setErrors(Object.fromEntries(err.details.map((d: FieldIssue) => [d.field, d.message])));
-      } else setFormError(err instanceof Error ? err.message : 'Não foi possível salvar');
+      } else setFormError(err instanceof Error ? err.message : t('form.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -120,13 +122,13 @@ export function CustomerForm(props: { open: boolean; editing: Customer | null; o
 
   const cepHint =
     cepState === 'loading' ? (
-      <span className="inline-flex items-center gap-1.5"><LoaderCircle size={13} className="animate-spin" /> Buscando endereço…</span>
+      <span className="inline-flex items-center gap-1.5"><LoaderCircle size={13} className="animate-spin" /> {t('form.cepLoading')}</span>
     ) : cepState === 'found' ? (
-      'Endereço preenchido pelo CEP. Confira e complete.'
+      t('form.cepFound')
     ) : cepState === 'missing' ? (
-      'CEP não encontrado. Preencha o endereço manualmente.'
+      t('form.cepMissing')
     ) : (
-      'Cidade, estado e endereço são preenchidos automaticamente.'
+      t('form.cepIdle')
     );
 
   return (
@@ -134,49 +136,49 @@ export function CustomerForm(props: { open: boolean; editing: Customer | null; o
       open={props.open}
       onClose={props.onClose}
       wide
-      title={props.editing ? 'Editar cliente' : 'Novo cliente'}
-      description={props.editing ? props.editing.name : 'O cliente entra como Pendente até ser ativado.'}
+      title={props.editing ? t('form.editTitle') : t('form.newTitle')}
+      description={props.editing ? props.editing.name : t('form.newHint')}
       footer={
         <>
-          <button type="button" className="btn btn-ghost" onClick={props.onClose}>Cancelar</button>
+          <button type="button" className="btn btn-ghost" onClick={props.onClose}>{t('common.cancel')}</button>
           <button type="submit" form="customer-form" className="btn btn-primary" disabled={saving}>
-            {saving && <LoaderCircle size={15} className="animate-spin" />} Salvar
+            {saving && <LoaderCircle size={15} className="animate-spin" />} {t('common.save')}
           </button>
         </>
       }
     >
       <form id="customer-form" onSubmit={submit} noValidate className="grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-6">
-        <Field label="Nome do cliente" error={errors.name} className="sm:col-span-6">
+        <Field label={t('form.name')} error={errors.name} className="sm:col-span-6">
           {input('name', 'name', { autoComplete: 'off', maxLength: 120, autoFocus: true })}
         </Field>
-        <Field label="CPF" error={errors.cpf} className="sm:col-span-3">
+        <Field label={t('form.cpf')} error={errors.cpf} className="sm:col-span-3">
           {input('cpf', 'cpf', { inputMode: 'numeric', placeholder: '000.000.000-00', className: 'input num' }, maskCpf)}
         </Field>
-        <Field label="Telefone" error={errors.phone} className="sm:col-span-3">
+        <Field label={t('form.phone')} error={errors.phone} className="sm:col-span-3">
           {input('phone', 'phone', { inputMode: 'tel', placeholder: '(51) 90000-0000', className: 'input num' }, maskPhone)}
         </Field>
 
         <div className="mt-1 border-t border-line pt-4 sm:col-span-6">
-          <p className="text-[13px] font-semibold">Endereço</p>
+          <p className="text-[13px] font-semibold">{t('form.address')}</p>
         </div>
-        <Field label="CEP" error={errors['address.cep']} hint={cepHint} className="sm:col-span-6">
+        <Field label={t('form.cep')} error={errors['address.cep']} hint={cepHint} className="sm:col-span-6">
           <div className="sm:max-w-[180px]">
             {input('cep', 'address.cep', { inputMode: 'numeric', placeholder: '00000-000', className: 'input num' }, maskCep)}
           </div>
         </Field>
-        <Field label="Cidade" error={errors['address.city']} className="sm:col-span-4">
+        <Field label={t('form.city')} error={errors['address.city']} className="sm:col-span-4">
           {input('city', 'address.city', { maxLength: 80 })}
         </Field>
-        <Field label="Estado" error={errors['address.state']} className="sm:col-span-2">
+        <Field label={t('form.state')} error={errors['address.state']} className="sm:col-span-2">
           <select className="input" value={f.state} onChange={(e) => set('state')(e.target.value)} aria-invalid={!!errors['address.state']}>
-            <option value="">UF</option>
+            <option value="">{t('form.statePlaceholder')}</option>
             {UFS.map((uf) => <option key={uf}>{uf}</option>)}
           </select>
         </Field>
-        <Field label="Endereço" error={errors['address.street']} className="sm:col-span-4">
-          {input('street', 'address.street', { maxLength: 160, placeholder: 'Rua, avenida…' })}
+        <Field label={t('form.street')} error={errors['address.street']} className="sm:col-span-4">
+          {input('street', 'address.street', { maxLength: 160, placeholder: t('form.streetPlaceholder') })}
         </Field>
-        <Field label="Número" error={errors['address.number']} className="sm:col-span-2">
+        <Field label={t('form.number')} error={errors['address.number']} className="sm:col-span-2">
           <input
             ref={numberRef}
             className="input num"
@@ -186,11 +188,11 @@ export function CustomerForm(props: { open: boolean; editing: Customer | null; o
             aria-invalid={!!errors['address.number']}
           />
         </Field>
-        <Field label="Bairro" error={errors['address.district']} className="sm:col-span-3">
+        <Field label={t('form.district')} error={errors['address.district']} className="sm:col-span-3">
           {input('district', 'address.district', { maxLength: 80 })}
         </Field>
-        <Field label="Complemento" optional className="sm:col-span-3">
-          {input('complement', 'address.complement', { maxLength: 80, placeholder: 'Apto, sala, bloco' })}
+        <Field label={t('form.complement')} optional className="sm:col-span-3">
+          {input('complement', 'address.complement', { maxLength: 80, placeholder: t('form.complementPlaceholder') })}
         </Field>
         {formError && <p className="text-[13px] text-danger sm:col-span-6" role="alert">{formError}</p>}
       </form>

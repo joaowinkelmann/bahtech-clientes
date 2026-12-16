@@ -1,6 +1,7 @@
 import { X } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
-import { STATUS_LABEL, type Status } from '../lib/api';
+import { useT } from '../i18n';
+import type { Status } from '../lib/api';
 
 const STATUS_STYLE: Record<Status, string> = {
   PENDING: 'bg-warn-soft text-warn',
@@ -10,10 +11,11 @@ const STATUS_STYLE: Record<Status, string> = {
 };
 
 export function StatusPill({ status }: { status: Status }) {
+  const { t } = useT();
   return (
     <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[12px] font-medium ${STATUS_STYLE[status]}`}>
       <span className="size-1.5 rounded-full bg-current" aria-hidden />
-      {STATUS_LABEL[status]}
+      {t(`status.${status}`)}
     </span>
   );
 }
@@ -29,6 +31,7 @@ export function Dialog(props: {
   wide?: boolean;
   side?: boolean;
 }) {
+  const { t } = useT();
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current;
@@ -38,7 +41,7 @@ export function Dialog(props: {
   }, [props.open]);
 
   const shape = props.side
-    ? 'ml-auto mr-0 h-dvh max-h-dvh w-full max-w-md rounded-none sm:rounded-l-2xl'
+    ? `ml-auto mr-0 h-dvh max-h-dvh w-full ${props.wide ? 'max-w-2xl' : 'max-w-md'} rounded-none sm:rounded-l-2xl`
     : `m-auto w-[calc(100%-24px)] ${props.wide ? 'max-w-2xl' : 'max-w-md'} rounded-2xl max-h-[calc(100dvh-24px)]`;
 
   return (
@@ -59,7 +62,7 @@ export function Dialog(props: {
               <h2 id="dlg-title" className="text-[16px] font-semibold tracking-[-0.01em]">{props.title}</h2>
               {props.description && <p className="mt-0.5 text-[13px] text-ink-2">{props.description}</p>}
             </div>
-            <button className="btn btn-sm -mr-2 text-ink-3 hover:text-ink" onClick={props.onClose} aria-label="Fechar">
+            <button className="btn btn-sm -mr-2 text-ink-3 hover:text-ink" onClick={props.onClose} aria-label={t('common.close')}>
               <X size={18} />
             </button>
           </header>
@@ -72,13 +75,14 @@ export function Dialog(props: {
 }
 
 export function Field(props: { label: string; error?: string; hint?: ReactNode; children: ReactNode; className?: string; optional?: boolean }) {
+  const { t } = useT();
   // Dica e erro ficam fora do <label> para não poluir o nome acessível do campo.
   return (
     <div className={`field ${props.className ?? ''}`}>
       <label className="field">
         <span className="label">
           {props.label}
-          {props.optional && <span className="font-normal text-ink-3"> (opcional)</span>}
+          {props.optional && <span className="font-normal text-ink-3"> {t('form.optional')}</span>}
         </span>
         {props.children}
       </label>

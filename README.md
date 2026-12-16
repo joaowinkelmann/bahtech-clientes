@@ -30,6 +30,27 @@ Desafio técnico Bahtech: CRUD de clientes em tela única, ampliado para um back
 - **MCP** (`src/Mcp`): `buscar_clientes`, `obter_cliente`, `resumo_clientes`, `consultar_cep`, `cadastrar_cliente`, `atualizar_cliente`, `alterar_status_cliente`, `historico_cliente`. As ferramentas aparecem **conforme o papel** do token e passam pelos mesmos casos de uso (RBAC + auditoria `via=mcp`).
 - **Versão visível:** rodapé com `vX.Y.Z · commit · ambiente`. Avisa se o front está desatualizado em relação à API. Também em `GET /api/version` e no header `X-App-Version`.
 
+## Console do superadmin (DevOps)
+
+Botão **Console** (só superadmin), com atualização a cada 5 s:
+
+- **Container:** CPU % e memória lidos do **cgroup v2** do próprio container (os mesmos números do `docker stats`, respeitando os limites do compose). Fora de container, usa as métricas do processo.
+- **Bancos:** o primário e cada réplica de `DATABASE_REPLICA_URLS`, com latência, conexões/máximo, tamanho, versão, atraso de replicação (`pg_last_xact_replay_timestamp`) e réplicas conectadas (`pg_stat_replication`, com o lag em bytes). Credenciais nunca saem da API.
+- **HTTP:** requisições, 5xx, p50/p95 e rotas mais chamadas nos últimos 5 min.
+- **`GET /metrics`:** formato Prometheus, protegido por `METRICS_TOKEN` (sem token responde 404).
+
+## Feature flags
+
+- O catálogo fica no código (`src/Flags/Domain/FeatureFlag.ts`). O banco só guarda overrides (`db/migrations/0002_feature_flags.sql`).
+- Precedência: **override do usuário > override global > padrão**. O superadmin sempre tem tudo ligado, para não se trancar para fora.
+- Flags atuais: `customers.export_csv` (exportação CSV com proteção contra injeção de fórmula), `customers.history` e `mcp.access`. O bloqueio é aplicado **na API**, não só na tela.
+- Cada mudança é auditada (`flag.set` / `flag.cleared`). Um teste garante que toda flag do catálogo tem descrição em todos os idiomas.
+
+## i18n
+
+- `web/src/i18n/{pt-BR,en}.json`, `t('chave', vars)` tipado (`MessageKey` derivado do pt-BR) e seletor de idioma no topo.
+- `bun run i18n:check` (roda no CI) falha com: chave faltando ou sobrando entre idiomas, `{placeholders}` divergentes, tradução vazia, `t('x')` sem chave, chave sem uso e **texto literal visível em JSX** (texto entre tags e atributos `placeholder`/`title`/`aria-label`/`alt`/`label`). Escape consciente: `i18n-ignore` na linha.
+
 ## Arquitetura (DDD)
 
 ```
@@ -38,6 +59,8 @@ src/
                Application (CustomerService, CepLookup)  Infrastructure (Drizzle, InMemory, ViaCep)  Interfaces (rotas)
   Identity/    Domain (Role/permissões, User)  Application (AuthService, UserService)  Infrastructure  Interfaces
   Audit/       Domain (AuditEntry, porta AuditLog)  Infrastructure (Drizzle, InMemory)
+  Flags/       Domain (catálogo, precedência)  Application (FlagService)  Infrastructure
+  System/      Application (SystemService, RequestMetrics)  Infrastructure (CgroupProbe, PostgresProbe)
   Mcp/         Interfaces (Streamable HTTP em /mcp e stdio)
   Shared/      DomainError, Authorize, Config, Schema, Migrate, Seed
   container.ts composition root: portas → adaptadores
@@ -82,7 +105,7 @@ claude mcp add --transport http bahtech http://localhost:8080/mcp --header "Auth
 `.github/workflows/ci-cd.yml`:
 
 1. **security:** gitleaks (segredos no histórico), `bun audit`, Trivy fs (vulns, segredos, misconfig).
-2. **test:** typecheck, testes com Postgres descartável, cobertura mínima de 80%, build.
+2. **test:** typecheck, `i18n:check`, testes com Postgres descartável, cobertura mínima de 80%, build.
 3. **release** (só na `main`): semver calculado dos commits convencionais, build da imagem, Trivy na imagem, SBOM CycloneDX, tag e GitHub Release.
 4. **deploy** (runner self-hosted, environment `production` com aprovação): rsync + `.scripts/run.sh`.
 

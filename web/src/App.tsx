@@ -1,26 +1,22 @@
-import { History, LoaderCircle, LogOut, Pencil, Plus, Power, RotateCcw, Search, ShieldCheck, Pause, Play, X } from 'lucide-react';
+import { Download, Gauge, History, Languages, LoaderCircle, LogOut, Pause, Pencil, Play, Plus, Power, RotateCcw, Search, ShieldCheck, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Console } from './components/Console';
 import { CustomerForm } from './components/CustomerForm';
+import { I18nProvider, LOCALES, useT, type Locale, type MessageKey } from './i18n';
 import { Dialog, Field, StatusPill, Toasts } from './components/ui';
-import { api, ApiError, STATUS_LABEL, type Action, type AuditEntry, type Customer, type Session, type Status } from './lib/api';
+import { api, ApiError, type Action, type AuditEntry, type Customer, type Session, type Status } from './lib/api';
 import { maskCpf } from './lib/masks';
 
 declare const __APP_VERSION__: string;
 
 const PAGE_SIZE = 20;
-const TABS: { key: Status | 'ALL'; label: string }[] = [
-  { key: 'ALL', label: 'Em carteira' },
-  { key: 'PENDING', label: 'Pendentes' },
-  { key: 'ACTIVE', label: 'Ativos' },
-  { key: 'SUSPENDED', label: 'Suspensos' },
-  { key: 'INACTIVE', label: 'Inativos' },
-];
+const TABS: (Status | 'ALL')[] = ['ALL', 'PENDING', 'ACTIVE', 'SUSPENDED', 'INACTIVE'];
 
-const ACTION_COPY: Record<Action, { label: string; verb: string; needsReason: boolean; perm: string; icon: typeof Play }> = {
-  activate: { label: 'Ativar', verb: 'ativado', needsReason: false, perm: 'customers:activate', icon: Play },
-  suspend: { label: 'Suspender', verb: 'suspenso', needsReason: true, perm: 'customers:suspend', icon: Pause },
-  inactivate: { label: 'Inativar', verb: 'inativado', needsReason: true, perm: 'customers:inactivate', icon: Power },
-  reactivate: { label: 'Reativar', verb: 'reativado', needsReason: false, perm: 'customers:reactivate', icon: RotateCcw },
+const ACTION_COPY: Record<Action, { needsReason: boolean; perm: string; icon: typeof Play }> = {
+  activate: { needsReason: false, perm: 'customers:activate', icon: Play },
+  suspend: { needsReason: true, perm: 'customers:suspend', icon: Pause },
+  inactivate: { needsReason: true, perm: 'customers:inactivate', icon: Power },
+  reactivate: { needsReason: false, perm: 'customers:reactivate', icon: RotateCcw },
 };
 
 const AVAILABLE: Record<Status, Action[]> = {
@@ -28,20 +24,6 @@ const AVAILABLE: Record<Status, Action[]> = {
   ACTIVE: ['suspend', 'inactivate'],
   SUSPENDED: ['activate', 'inactivate'],
   INACTIVE: ['reactivate'],
-};
-
-const EVENT_LABEL: Record<string, string> = {
-  'customer.created': 'Cadastro',
-  'customer.updated': 'Edição',
-  'customer.activated': 'Ativação',
-  'customer.suspended': 'Suspensão',
-  'customer.inactivated': 'Inativação',
-  'customer.reactivated': 'Reativação',
-};
-
-const FIELD_LABEL: Record<string, string> = {
-  name: 'nome', cpf: 'CPF', phone: 'telefone', cep: 'CEP', city: 'cidade', state: 'estado',
-  street: 'endereço', district: 'bairro', number: 'número', complement: 'complemento', status: 'status', statusReason: 'motivo',
 };
 
 function useDebounced<T>(value: T, ms = 300) {
@@ -54,11 +36,38 @@ function useDebounced<T>(value: T, ms = 300) {
 }
 
 export function App() {
+  return (
+    <I18nProvider>
+      <Root />
+    </I18nProvider>
+  );
+}
+
+function LanguageSwitch() {
+  const { locale, setLocale, t } = useT();
+  return (
+    <label className="btn btn-ghost btn-sm relative" title={t('lang.switch')}>
+      <Languages size={15} />
+      <select
+        aria-label={t('lang.switch')}
+        className="absolute inset-0 cursor-pointer opacity-0"
+        value={locale}
+        onChange={(e) => setLocale(e.target.value as Locale)}
+      >
+        {Object.keys(LOCALES).map((l) => <option key={l} value={l}>{l}</option>)}
+      </select>
+      <span className="code uppercase">{locale.slice(0, 2)}</span>
+    </label>
+  );
+}
+
+function Root() {
+  const { t } = useT();
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   useEffect(() => {
     api.me().then(setSession).catch(() => setSession(null));
   }, []);
-  if (session === undefined) return <div className="grid min-h-dvh place-items-center text-ink-3"><LoaderCircle className="animate-spin" /></div>;
+  if (session === undefined) return <div className="grid min-h-dvh place-items-center text-ink-3" role="status" aria-label={t('app.loading')}><LoaderCircle className="animate-spin" /></div>;
   return (
     <>
       {session ? <Backoffice session={session} onLogout={() => setSession(null)} /> : <Login onLogin={setSession} />}
@@ -68,6 +77,7 @@ export function App() {
 }
 
 function Login({ onLogin }: { onLogin: (s: Session) => void }) {
+  const { t } = useT();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -83,28 +93,31 @@ function Login({ onLogin }: { onLogin: (s: Session) => void }) {
           try {
             onLogin(await api.login(username, password));
           } catch (err) {
-            setError(err instanceof Error ? err.message : 'Falha no login');
+            setError(err instanceof Error ? err.message : t('login.failed'));
           } finally {
             setBusy(false);
           }
         }}
       >
-        <div className="mb-7 flex items-center gap-2.5">
-          <img src="/icon.svg" alt="" className="size-8" />
-          <span className="text-[15px] font-semibold tracking-[-0.01em]">Clientes</span>
+        <div className="mb-7 flex items-center justify-between gap-2.5">
+          <span className="flex items-center gap-2.5">
+            <img src="/icon.svg" alt="" className="size-8" />
+            <span className="text-[15px] font-semibold tracking-[-0.01em]">{t('app.name')}</span>
+          </span>
+          <LanguageSwitch />
         </div>
-        <h1 className="text-[22px] font-semibold tracking-[-0.02em]">Entrar no back-office</h1>
-        <p className="mt-1 text-ink-2">Use o usuário criado pelo administrador.</p>
+        <h1 className="text-[22px] font-semibold tracking-[-0.02em]">{t('login.title')}</h1>
+        <p className="mt-1 text-ink-2">{t('login.subtitle')}</p>
         <div className="mt-6 grid gap-4">
-          <Field label="Usuário">
+          <Field label={t('login.username')}>
             <input className="input" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} autoFocus />
           </Field>
-          <Field label="Senha">
+          <Field label={t('login.password')}>
             <input className="input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
           </Field>
           {error && <p className="text-[13px] text-danger" role="alert">{error}</p>}
           <button className="btn btn-primary h-10" disabled={busy || !username || !password}>
-            {busy && <LoaderCircle size={15} className="animate-spin" />} Entrar
+            {busy && <LoaderCircle size={15} className="animate-spin" />} {t('login.submit')}
           </button>
         </div>
       </form>
@@ -113,6 +126,8 @@ function Login({ onLogin }: { onLogin: (s: Session) => void }) {
 }
 
 function Backoffice({ session, onLogout }: { session: Session; onLogout: () => void }) {
+  const { t } = useT();
+  const [consoleOpen, setConsoleOpen] = useState(false);
   const can = useCallback((p: string) => session.permissions.includes(p), [session]);
   const [name, setName] = useState('');
   const [cpf, setCpf] = useState('');
@@ -150,7 +165,7 @@ function Backoffice({ session, onLogout }: { session: Session; onLogout: () => v
       setStats(s);
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) return onLogout();
-      setLoadError(e instanceof Error ? e.message : 'Erro ao carregar');
+      setLoadError(e instanceof Error ? e.message : t('common.failed'));
     } finally {
       setLoading(false);
     }
@@ -169,11 +184,11 @@ function Backoffice({ session, onLogout }: { session: Session; onLogout: () => v
   async function runAction(c: Customer, action: Action, reason?: string) {
     try {
       await api.status(c.id, action, reason);
-      toast(`${c.name} ${ACTION_COPY[action].verb}`);
+      toast(t(`action.done.${action}`, { name: c.name }));
       setPending(null);
       void load();
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Falha', 'error');
+      toast(e instanceof Error ? e.message : t('common.failed'), 'error');
     }
   }
 
@@ -185,13 +200,19 @@ function Backoffice({ session, onLogout }: { session: Session; onLogout: () => v
       <header className="flex items-center justify-between gap-3 py-4">
         <div className="flex items-center gap-2.5">
           <img src="/icon.svg" alt="" className="size-7" />
-          <span className="text-[15px] font-semibold tracking-[-0.01em]">Clientes</span>
+          <span className="text-[15px] font-semibold tracking-[-0.01em]">{t('app.name')}</span>
         </div>
         <div className="flex items-center gap-2">
+          {session.actor.role === 'SUPERADMIN' && (
+            <button className="btn btn-ghost btn-sm" onClick={() => setConsoleOpen(true)}>
+              <Gauge size={15} /> <span className="hidden sm:inline">{t('header.console')}</span>
+            </button>
+          )}
+          <LanguageSwitch />
           <span className="hidden text-right leading-tight sm:block">
             <span className="block text-[13px] font-medium">{session.actor.name}</span>
             <span className="inline-flex items-center gap-1 text-[12px] text-ink-3">
-              {session.actor.role === 'SUPERADMIN' && <ShieldCheck size={12} />} {session.roleLabel}
+              {session.actor.role === 'SUPERADMIN' && <ShieldCheck size={12} />} {t(`role.${session.actor.role}`)}
             </span>
           </span>
           <button
@@ -200,18 +221,24 @@ function Backoffice({ session, onLogout }: { session: Session; onLogout: () => v
               await api.logout().catch(() => {});
               onLogout();
             }}
-            aria-label="Sair"
+            aria-label={t('header.logout')}
           >
-            <LogOut size={15} /> <span className="hidden sm:inline">Sair</span>
+            <LogOut size={15} /> <span className="hidden sm:inline">{t('header.logout')}</span>
           </button>
         </div>
       </header>
 
       <section className="mt-4 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-[26px] font-semibold tracking-[-0.025em]">Carteira de clientes</h1>
-          <p className="mt-0.5 text-ink-2">Cadastre, acompanhe o status e mantenha os dados em dia.</p>
+          <h1 className="text-[26px] font-semibold tracking-[-0.025em]">{t('page.title')}</h1>
+          <p className="mt-0.5 text-ink-2">{t('page.subtitle')}</p>
         </div>
+        <div className="flex gap-2">
+        {session.flags['customers.export_csv'] && (
+          <a className="btn btn-ghost" href={api.exportUrl} download>
+            <Download size={16} /> {t('page.export')}
+          </a>
+        )}
         {can('customers:create') && (
           <button
             className="btn btn-primary"
@@ -220,25 +247,26 @@ function Backoffice({ session, onLogout }: { session: Session; onLogout: () => v
               setFormOpen(true);
             }}
           >
-            <Plus size={16} /> Novo cliente
+            <Plus size={16} /> {t('page.new')}
           </button>
         )}
+        </div>
       </section>
 
-      <nav className="-mx-4 mt-6 flex gap-1 overflow-x-auto border-b border-line px-4 sm:mx-0 sm:px-0" aria-label="Filtrar por status">
-        {TABS.map((t) => {
-          const active = tab === t.key;
-          const n = count(t.key);
+      <nav className="-mx-4 mt-6 flex gap-1 overflow-x-auto border-b border-line px-4 sm:mx-0 sm:px-0" aria-label={t('tabs.aria')}>
+        {TABS.map((key) => {
+          const active = tab === key;
+          const n = count(key);
           return (
             <button
-              key={t.key}
-              onClick={() => setTab(t.key)}
+              key={key}
+              onClick={() => setTab(key)}
               aria-current={active}
               className={`-mb-px flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-[13.5px] font-medium transition-colors ${
                 active ? 'border-brand text-ink' : 'border-transparent text-ink-3 hover:text-ink-2'
               }`}
             >
-              {t.label}
+              {t(`tabs.${key}`)}
               {n !== null && <span className={`num rounded-md px-1.5 text-[12px] ${active ? 'bg-brand-soft text-brand-ink' : 'bg-idle-soft'}`}>{n}</span>}
             </button>
           );
@@ -248,37 +276,37 @@ function Backoffice({ session, onLogout }: { session: Session; onLogout: () => v
       <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_220px_auto]">
         <div className="relative">
           <Search size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-3" />
-          <input className="input pl-9" placeholder="Filtrar por nome" value={name} onChange={(e) => setName(e.target.value)} aria-label="Filtrar por nome" />
+          <input className="input pl-9" placeholder={t('filter.name')} value={name} onChange={(e) => setName(e.target.value)} aria-label={t('filter.name')} />
         </div>
         {can('customers:read_pii') && (
           <input
             className="input num"
-            placeholder="Filtrar por CPF"
+            placeholder={t('filter.cpf')}
             inputMode="numeric"
             value={cpf}
             onChange={(e) => setCpf(maskCpf(e.target.value))}
-            aria-label="Filtrar por CPF"
+            aria-label={t('filter.cpf')}
           />
         )}
         {filtered && (
           <button className="btn btn-ghost" onClick={() => { setName(''); setCpf(''); }}>
-            <X size={15} /> Limpar
+            <X size={15} /> {t('filter.clear')}
           </button>
         )}
       </div>
 
       <section className="mt-4 overflow-hidden rounded-2xl border border-line bg-surface" aria-busy={loading}>
         {loadError ? (
-          <Empty title="Não foi possível carregar os clientes" body={loadError} action={<button className="btn btn-ghost" onClick={load}>Tentar de novo</button>} />
+          <Empty title={t('empty.loadError')} body={loadError} action={<button className="btn btn-ghost" onClick={load}>{t('empty.retry')}</button>} />
         ) : !data ? (
           <SkeletonRows />
         ) : data.items.length === 0 ? (
           filtered ? (
-            <Empty title="Nenhum cliente encontrado" body="Revise o nome ou o CPF digitado." />
+            <Empty title={t('empty.noMatch')} body={t('empty.noMatchHint')} />
           ) : (
             <Empty
-              title={tab === 'ALL' ? 'Nenhum cliente cadastrado ainda' : `Nenhum cliente ${STATUS_LABEL[tab as Status].toLowerCase()}`}
-              body={tab === 'ALL' && can('customers:create') ? 'Comece pelo primeiro cadastro. O CEP preenche o endereço para você.' : ''}
+              title={tab === 'ALL' ? t('empty.none') : t('empty.noneInStatus')}
+              body={tab === 'ALL' && can('customers:create') ? t('empty.noneHint') : ''}
             />
           )
         ) : (
@@ -286,11 +314,11 @@ function Backoffice({ session, onLogout }: { session: Session; onLogout: () => v
             <table className="hidden w-full text-left md:table">
               <thead className="border-b border-line text-[12.5px] text-ink-3">
                 <tr>
-                  <th className="px-4 py-2.5 font-medium">Nome do cliente</th>
-                  <th className="px-4 py-2.5 font-medium">CPF</th>
-                  <th className="px-4 py-2.5 font-medium">Telefone</th>
-                  <th className="px-4 py-2.5 font-medium">Endereço completo</th>
-                  <th className="px-4 py-2.5"><span className="sr-only">Ações</span></th>
+                  <th className="px-4 py-2.5 font-medium">{t('table.name')}</th>
+                  <th className="px-4 py-2.5 font-medium">{t('table.cpf')}</th>
+                  <th className="px-4 py-2.5 font-medium">{t('table.phone')}</th>
+                  <th className="px-4 py-2.5 font-medium">{t('table.address')}</th>
+                  <th className="px-4 py-2.5"><span className="sr-only">{t('table.actions')}</span></th>
                 </tr>
               </thead>
               <tbody className={`divide-y divide-line transition-opacity ${loading ? 'opacity-60' : ''}`}>
@@ -307,7 +335,7 @@ function Backoffice({ session, onLogout }: { session: Session; onLogout: () => v
                     <td className="num px-4 py-3 whitespace-nowrap">{c.phone}</td>
                     <td className="min-w-[240px] px-4 py-3 text-ink-2">{c.fullAddress}</td>
                     <td className="w-px px-4 py-3">
-                      <RowActions c={c} can={can} onEdit={() => { setEditing(c); setFormOpen(true); }} onAction={(a) => setPending({ c, action: a })} onHistory={() => setHistoryOf(c)} />
+                      <RowActions c={c} can={can} history={session.flags['customers.history']} onEdit={() => { setEditing(c); setFormOpen(true); }} onAction={(a) => setPending({ c, action: a })} onHistory={() => setHistoryOf(c)} />
                     </td>
                   </tr>
                 ))}
@@ -326,7 +354,7 @@ function Backoffice({ session, onLogout }: { session: Session; onLogout: () => v
                   </div>
                   <p className="mt-2 text-[13px] text-ink-2">{c.fullAddress}</p>
                   <div className="mt-3">
-                    <RowActions c={c} can={can} onEdit={() => { setEditing(c); setFormOpen(true); }} onAction={(a) => setPending({ c, action: a })} onHistory={() => setHistoryOf(c)} />
+                    <RowActions c={c} can={can} history={session.flags['customers.history']} onEdit={() => { setEditing(c); setFormOpen(true); }} onAction={(a) => setPending({ c, action: a })} onHistory={() => setHistoryOf(c)} />
                   </div>
                 </li>
               ))}
@@ -334,11 +362,11 @@ function Backoffice({ session, onLogout }: { session: Session; onLogout: () => v
 
             {pages > 1 && (
               <div className="flex items-center justify-between border-t border-line px-4 py-3 text-[13px] text-ink-2">
-                <span className="num">{data.total} clientes</span>
+                <span className="num">{t('table.total', { count: data.total })}</span>
                 <div className="flex items-center gap-2">
-                  <button className="btn btn-ghost btn-sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Anterior</button>
+                  <button className="btn btn-ghost btn-sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>{t('table.prev')}</button>
                   <span className="num">{page}/{pages}</span>
-                  <button className="btn btn-ghost btn-sm" disabled={page >= pages} onClick={() => setPage((p) => p + 1)}>Próxima</button>
+                  <button className="btn btn-ghost btn-sm" disabled={page >= pages} onClick={() => setPage((p) => p + 1)}>{t('table.next')}</button>
                 </div>
               </div>
             )}
@@ -352,36 +380,38 @@ function Backoffice({ session, onLogout }: { session: Session; onLogout: () => v
         onClose={() => setFormOpen(false)}
         onSaved={(c, created) => {
           setFormOpen(false);
-          toast(created ? `${c.name} cadastrado como pendente` : 'Alterações salvas');
+          toast(created ? t('form.created', { name: c.name }) : t('form.saved'));
           void load();
         }}
       />
       <ReasonDialog pending={pending} onClose={() => setPending(null)} onConfirm={runAction} />
       <HistorySheet customer={historyOf} onClose={() => setHistoryOf(null)} />
+      {session.actor.role === 'SUPERADMIN' && <Console open={consoleOpen} onClose={() => setConsoleOpen(false)} toast={toast} />}
       <Toasts items={toasts} />
     </div>
   );
 }
 
-function RowActions(props: { c: Customer; can: (p: string) => boolean; onEdit: () => void; onAction: (a: Action) => void; onHistory: () => void }) {
+function RowActions(props: { c: Customer; can: (p: string) => boolean; history: boolean; onEdit: () => void; onAction: (a: Action) => void; onHistory: () => void }) {
+  const { t } = useT();
   const { c, can } = props;
   // Inativar fica sempre por último (é a ação destrutiva da linha).
   const actions = AVAILABLE[c.status].filter((a) => can(ACTION_COPY[a].perm));
   return (
     <div className="flex flex-wrap gap-1.5 md:flex-nowrap md:justify-end">
       {can('customers:update') && c.status !== 'INACTIVE' && (
-        <button className="btn btn-ghost btn-sm" onClick={props.onEdit}><Pencil size={14} /> Editar</button>
+        <button className="btn btn-ghost btn-sm" onClick={props.onEdit}><Pencil size={14} /> {t('row.edit')}</button>
       )}
       {actions.map((a) => {
         const Icon = ACTION_COPY[a].icon;
         return (
           <button key={a} className={`btn btn-sm ${a === 'inactivate' ? 'btn-danger' : 'btn-ghost'}`} onClick={() => props.onAction(a)}>
-            <Icon size={14} className="hidden lg:block" /> {ACTION_COPY[a].label}
+            <Icon size={14} className="hidden lg:block" /> {t(`action.${a}`)}
           </button>
         );
       })}
-      {can('audit:read') && (
-        <button className="btn btn-ghost btn-sm" onClick={props.onHistory} aria-label={`Histórico de ${c.name}`} title="Histórico">
+      {can('audit:read') && props.history && (
+        <button className="btn btn-ghost btn-sm" onClick={props.onHistory} aria-label={t('row.history', { name: c.name })} title={t('history.title')}>
           <History size={14} />
         </button>
       )}
@@ -390,6 +420,7 @@ function RowActions(props: { c: Customer; can: (p: string) => boolean; onEdit: (
 }
 
 function ReasonDialog(props: { pending: { c: Customer; action: Action } | null; onClose: () => void; onConfirm: (c: Customer, a: Action, reason?: string) => Promise<void> }) {
+  const { t } = useT();
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => setReason(''), [props.pending]);
@@ -400,17 +431,13 @@ function ReasonDialog(props: { pending: { c: Customer; action: Action } | null; 
     <Dialog
       open={!!p}
       onClose={props.onClose}
-      title={p && copy ? `${copy.label} ${p.c.name}?` : ''}
+      title={p ? t('action.confirm', { action: t(`action.${p.action}`), name: p.c.name }) : ''}
       description={
-        p?.action === 'inactivate'
-          ? 'O cliente sai da carteira e não pode ser editado até ser reativado. Nada é apagado.'
-          : p?.action === 'suspend'
-            ? 'O cadastro continua visível, marcado como suspenso.'
-            : 'O cliente passa a constar como ativo.'
+        p?.action === 'inactivate' ? t('action.desc.inactivate') : p?.action === 'suspend' ? t('action.desc.suspend') : t('action.desc.activate')
       }
       footer={
         <>
-          <button className="btn btn-ghost" onClick={props.onClose}>Cancelar</button>
+          <button className="btn btn-ghost" onClick={props.onClose}>{t('common.cancel')}</button>
           <button
             className={`btn ${p?.action === 'inactivate' || p?.action === 'suspend' ? 'btn-danger' : 'btn-primary'}`}
             disabled={busy || invalid}
@@ -421,31 +448,32 @@ function ReasonDialog(props: { pending: { c: Customer; action: Action } | null; 
               setBusy(false);
             }}
           >
-            {busy && <LoaderCircle size={15} className="animate-spin" />} {copy?.label}
+            {busy && <LoaderCircle size={15} className="animate-spin" />} {p && t(`action.${p.action}`)}
           </button>
         </>
       }
     >
       {copy?.needsReason ? (
-        <Field label="Motivo" hint="Fica registrado no histórico do cliente.">
+        <Field label={t('action.reason')} hint={t('action.reasonHint')}>
           <textarea className="input h-24 resize-none py-2" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={280} autoFocus />
         </Field>
       ) : (
-        <p className="text-ink-2">A alteração fica registrada no histórico.</p>
+        <p className="text-ink-2">{t('action.logged')}</p>
       )}
     </Dialog>
   );
 }
 
 function HistorySheet({ customer, onClose }: { customer: Customer | null; onClose: () => void }) {
+  const { t, locale } = useT();
   const [items, setItems] = useState<AuditEntry[] | null>(null);
   useEffect(() => {
     setItems(null);
     if (customer) api.history(customer.id).then(setItems).catch(() => setItems([]));
   }, [customer]);
-  const fmt = useMemo(() => new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }), []);
+  const fmt = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' }), [locale]);
   return (
-    <Dialog open={!!customer} onClose={onClose} side title="Histórico" description={customer?.name}>
+    <Dialog open={!!customer} onClose={onClose} side title={t('history.title')} description={customer?.name}>
       {!items ? (
         <LoaderCircle className="animate-spin text-ink-3" />
       ) : (
@@ -454,14 +482,12 @@ function HistorySheet({ customer, onClose }: { customer: Customer | null; onClos
             <li key={e.id} className="relative">
               <span className="absolute top-1.5 -left-[25px] size-2 rounded-full bg-brand ring-4 ring-surface" />
               <div className="flex items-baseline justify-between gap-3">
-                <span className="font-medium">{EVENT_LABEL[e.action] ?? e.action}</span>
+                <span className="font-medium">{t(`event.${e.action}` as MessageKey)}</span>
                 <time className="num text-[12px] text-ink-3">{fmt.format(new Date(e.at))}</time>
               </div>
-              <p className="text-[13px] text-ink-2">
-                {e.actor.name} · via {e.via.toUpperCase()}
-              </p>
+              <p className="text-[13px] text-ink-2">{t('history.via', { actor: e.actor.name, via: e.via.toUpperCase() })}</p>
               {e.changes.length > 0 && (
-                <p className="mt-1 text-[13px] text-ink-2">Alterou {e.changes.map((c) => FIELD_LABEL[c] ?? c).join(', ')}</p>
+                <p className="mt-1 text-[13px] text-ink-2">{t('history.changed', { fields: e.changes.map((c) => t(`field.${c}` as MessageKey)).join(', ') })}</p>
               )}
               {e.reason && <p className="mt-1 text-[13px] text-ink">“{e.reason}”</p>}
             </li>
@@ -498,6 +524,7 @@ function SkeletonRows() {
 
 /** Versão e build no canto: o que está rodando, de qual commit e em qual ambiente. */
 function VersionBadge() {
+  const { t, locale } = useT();
   const [v, setV] = useState<{ version: string; commit: string; builtAt: string; environment: string } | null>(null);
   useEffect(() => {
     api.version().then(setV).catch(() => {});
@@ -506,11 +533,11 @@ function VersionBadge() {
   return (
     <footer
       className="code mx-auto w-full max-w-[1240px] px-4 pt-6 pb-5 text-[11.5px] text-ink-3 sm:px-6"
-      title={v ? `API ${v.version} · commit ${v.commit} · build ${new Date(v.builtAt).toLocaleString('pt-BR')}` : undefined}
+      title={v ? t('version.title', { api: v.version, commit: v.commit, built: new Date(v.builtAt).toLocaleString(locale) }) : undefined}
     >
       v{__APP_VERSION__}
       {v && <> · {v.commit} · {v.environment === 'production' ? 'prod' : v.environment}</>}
-      {mismatch && <span className="ml-1 text-warn">· nova versão, recarregue</span>}
+      {mismatch && <span className="ml-1 text-warn">· {t('version.stale')}</span>}
     </footer>
   );
 }
