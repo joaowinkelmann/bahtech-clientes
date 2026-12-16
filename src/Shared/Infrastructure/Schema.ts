@@ -1,0 +1,50 @@
+import { bigserial, boolean, char, jsonb, pgEnum, pgTable, text, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';
+
+export const customerStatus = pgEnum('customer_status', ['PENDING', 'ACTIVE', 'SUSPENDED', 'INACTIVE']);
+export const userRole = pgEnum('user_role', ['ADMIN', 'MODERATOR', 'VIEWER']);
+
+export const customers = pgTable('customers', {
+  id: uuid('id').primaryKey(),
+  name: varchar('name', { length: 120 }).notNull(),
+  cpf: char('cpf', { length: 11 }).notNull().unique(),
+  phone: varchar('phone', { length: 11 }).notNull(),
+  cep: char('cep', { length: 8 }).notNull(),
+  city: varchar('city', { length: 80 }).notNull(),
+  state: char('state', { length: 2 }).notNull(),
+  street: varchar('street', { length: 160 }).notNull(),
+  district: varchar('district', { length: 80 }).notNull(),
+  number: varchar('number', { length: 10 }).notNull(),
+  complement: varchar('complement', { length: 80 }),
+  status: customerStatus('status').notNull(),
+  statusReason: varchar('status_reason', { length: 280 }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+});
+
+export const users = pgTable('users', {
+  id: uuid('id').primaryKey(),
+  username: varchar('username', { length: 32 }).notNull().unique(),
+  name: varchar('name', { length: 80 }).notNull(),
+  role: userRole('role').notNull(),
+  passwordHash: text('password_hash').notNull(),
+  active: boolean('active').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
+});
+
+export const auditLog = pgTable('audit_log', {
+  id: bigserial('id', { mode: 'number' }).primaryKey(),
+  at: timestamp('at', { withTimezone: true }).notNull(),
+  actorId: varchar('actor_id', { length: 64 }).notNull(),
+  actorName: varchar('actor_name', { length: 80 }).notNull(),
+  actorRole: varchar('actor_role', { length: 16 }).notNull(),
+  action: varchar('action', { length: 48 }).notNull(),
+  entityType: varchar('entity_type', { length: 24 }).notNull(),
+  entityId: varchar('entity_id', { length: 64 }).notNull(),
+  before: jsonb('before').$type<Record<string, unknown> | null>(),
+  after: jsonb('after').$type<Record<string, unknown> | null>(),
+  changes: text('changes').array().notNull(),
+  reason: varchar('reason', { length: 280 }),
+  via: varchar('via', { length: 8 }).notNull(),
+  ip: text('ip'),
+});

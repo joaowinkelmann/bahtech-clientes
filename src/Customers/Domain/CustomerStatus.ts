@@ -1,9 +1,10 @@
-export enum CustomerStatus {
-  Pending = 'PENDING',
-  Active = 'ACTIVE',
-  Suspended = 'SUSPENDED',
-  Inactive = 'INACTIVE',
-}
+export const CustomerStatus = {
+  Pending: 'PENDING',
+  Active: 'ACTIVE',
+  Suspended: 'SUSPENDED',
+  Inactive: 'INACTIVE',
+} as const;
+export type CustomerStatus = (typeof CustomerStatus)[keyof typeof CustomerStatus];
 
 export type StatusAction = 'activate' | 'suspend' | 'inactivate' | 'reactivate';
 

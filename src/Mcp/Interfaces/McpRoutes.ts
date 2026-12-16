@@ -1,0 +1,23 @@
+import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
+import { Elysia } from 'elysia';
+import type { Container } from '../../container';
+import { authPlugin } from '../../Identity/Interfaces/AuthPlugin';
+import { createMcpServer } from './McpServer';
+
+/** MCP via Streamable HTTP, sem estado: cada request monta um servidor com as ferramentas do papel do ator. */
+export const mcpRoutes = (c: Container) =>
+  new Elysia()
+    .use(authPlugin(c))
+    .all('/mcp', async ({ actor, authVia, request, set }) => {
+      if (!actor || authVia !== 'api') {
+        set.status = 401;
+        set.headers['WWW-Authenticate'] = 'Bearer';
+        return { error: 'MCP exige Authorization: Bearer <token>' };
+      }
+      const server = createMcpServer(c, actor);
+      const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
+      await server.connect(transport);
+      const res = await transport.handleRequest(request);
+      void server.close();
+      return res;
+    }, { parse: 'none', detail: { tags: ['MCP'], summary: 'Endpoint MCP (Streamable HTTP)' } });

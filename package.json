@@ -26,10 +26,8 @@
     "@elysia/jwt": "^1.4.2",
     "@elysia/openapi": "^1.4.17",
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "argon2": "^0.45.3",
     "drizzle-orm": "^0.45.4",
     "elysia": "^1.4",
-    "elysia-rate-limit": "^5.1.2",
     "pg": "^8.23.1",
     "pino": "^10.4.0",
     "zod": "^4.6.7"

@@ -1,9 +1,10 @@
-export enum Role {
-  SuperAdmin = 'SUPERADMIN',
-  Admin = 'ADMIN',
-  Moderator = 'MODERATOR',
-  Viewer = 'VIEWER',
-}
+export const Role = {
+  SuperAdmin: 'SUPERADMIN',
+  Admin: 'ADMIN',
+  Moderator: 'MODERATOR',
+  Viewer: 'VIEWER',
+} as const;
+export type Role = (typeof Role)[keyof typeof Role];
 
 export type Permission =
   | 'customers:read'

@@ -1,0 +1,90 @@
+import { Elysia, t } from 'elysia';
+import type { Container } from '../../container';
+import { authPlugin } from '../../Identity/Interfaces/AuthPlugin';
+import { CustomerBody } from '../../Shared/Interfaces/Http';
+import { CustomerStatus } from '../Domain/CustomerStatus';
+
+const StatusQuery = t.Optional(t.Union(Object.values(CustomerStatus).map((s) => t.Literal(s))));
+
+export const customerRoutes = (c: Container) =>
+  new Elysia({ prefix: '/api' })
+    .use(authPlugin(c))
+    .onBeforeHandle(({ actor, set }) => {
+      if (!actor) {
+        set.status = 401;
+        return { error: 'Não autenticado' };
+      }
+    })
+    .resolve(({ actor, authVia, server, request }) => ({
+      me: actor!,
+      meta: { via: authVia, ip: server?.requestIP(request)?.address ?? null },
+    }))
+    .get(
+      '/customers',
+      ({ me, query }) =>
+        c.customers.list(me, {
+          name: query.name,
+          cpf: query.cpf,
+          status: query.status as CustomerStatus | undefined,
+          includeInactive: query.includeInactive === 'true',
+          page: query.page,
+          pageSize: query.pageSize,
+        }),
+      {
+        query: t.Object({
+          name: t.Optional(t.String({ maxLength: 120 })),
+          cpf: t.Optional(t.String({ maxLength: 14 })),
+          status: StatusQuery,
+          includeInactive: t.Optional(t.String()),
+          page: t.Optional(t.Numeric({ minimum: 1 })),
+          pageSize: t.Optional(t.Numeric({ minimum: 1, maximum: 100 })),
+        }),
+        detail: { tags: ['Clientes'], summary: 'Lista com filtros por nome, CPF e status' },
+      },
+    )
+    .get('/customers/stats', ({ me }) => c.customers.stats(me), { detail: { tags: ['Clientes'] } })
+    .get('/customers/:id', ({ me, params }) => c.customers.get(me, params.id), { detail: { tags: ['Clientes'] } })
+    .post(
+      '/customers',
+      async ({ me, meta, body, set }) => {
+        set.status = 201;
+        return c.customers.register(me, body, meta);
+      },
+      { body: CustomerBody, detail: { tags: ['Clientes'], summary: 'Cadastra cliente (nasce Pendente)' } },
+    )
+    .put('/customers/:id', ({ me, meta, params, body }) => c.customers.update(me, params.id, body, meta), {
+      body: CustomerBody,
+      detail: { tags: ['Clientes'] },
+    })
+    .post(
+      '/customers/:id/status',
+      ({ me, meta, params, body }) => c.customers.changeStatus(me, params.id, body.action, body.reason ?? null, meta),
+      {
+        body: t.Object({
+          action: t.Union([t.Literal('activate'), t.Literal('suspend'), t.Literal('inactivate'), t.Literal('reactivate')]),
+          reason: t.Optional(t.Nullable(t.String({ maxLength: 280 }))),
+        }),
+        detail: { tags: ['Clientes'], summary: 'Ativar, suspender, inativar ou reativar' },
+      },
+    )
+    .delete(
+      '/customers/:id',
+      async ({ me, meta, params, set }) => {
+        await c.customers.anonymize(me, params.id, meta);
+        set.status = 204;
+      },
+      { detail: { tags: ['Clientes'], summary: 'Anonimização LGPD (somente superadmin)' } },
+    )
+    .get('/customers/:id/history', ({ me, params }) => c.customers.history(me, params.id), { detail: { tags: ['Auditoria'] } })
+    .get(
+      '/cep/:cep',
+      async ({ params, set }) => {
+        const r = await c.cep.find(params.cep);
+        if (!r) {
+          set.status = 404;
+          return { error: 'CEP não encontrado' };
+        }
+        return r;
+      },
+      { detail: { tags: ['Clientes'], summary: 'Consulta endereço por CEP (ViaCEP com cache)' } },
+    );
