@@ -30,7 +30,11 @@ export interface Session {
   roleLabel: string;
   permissions: string[];
   flags: Record<string, boolean>;
+  plan: Plan;
 }
+
+export type Plan = 'FREE' | 'PRO' | 'ENTERPRISE';
+export const PLANS: Plan[] = ['FREE', 'PRO', 'ENTERPRISE'];
 
 export interface AuditEntry {
   id: string;
@@ -84,7 +88,8 @@ export const api = {
   system: () => req<SystemOverview>('GET', '/api/admin/system'),
   flags: () => req<FlagInfo[]>('GET', '/api/admin/flags'),
   setFlag: (key: string, userId: string | null, enabled: boolean | null) => req<FlagInfo[]>('PUT', `/api/admin/flags/${key}`, { userId, enabled }),
-  users: () => req<{ id: string; username: string; name: string; role: Role; active: boolean }[]>('GET', '/api/users'),
+  users: () => req<{ id: string; username: string; name: string; role: Role; active: boolean; plan: Plan }[]>('GET', '/api/users'),
+  setPlan: (id: string, plan: Plan) => req('PUT', `/api/users/${id}/plan`, { plan }),
   exportUrl: '/api/customers/export.csv',
   cep: (cep: string) => req<{ street: string; district: string; city: string; state: string }>('GET', `/api/cep/${cep}`),
 };
@@ -95,6 +100,7 @@ export const UFS = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN 
 export interface FlagInfo {
   key: string;
   defaultEnabled: boolean;
+  minPlan: Plan | null;
   provider: string;
   editable: boolean;
   overrides: { userId: string | null; enabled: boolean }[];

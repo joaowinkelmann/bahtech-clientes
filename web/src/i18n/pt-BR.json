@@ -179,5 +179,16 @@
   "role.VIEWER": "Leitor",
   "flags.providerDb": "Avaliadas via OpenFeature com o provider do banco: as mudanças valem na hora e ficam na auditoria.",
   "flags.providerExternal": "Avaliadas via OpenFeature pelo provider {provider}. As regras vivem fora da aplicação (ex.: flags/flags.flagd.json no git), por isso aqui é só leitura.",
-  "flags.desc.ui.dark_mode": "Tema escuro"
+  "flags.desc.ui.dark_mode": "Tema escuro",
+  "theme.toDark": "Usar tema escuro",
+  "theme.toLight": "Usar tema claro",
+  "theme.locked": "Tema escuro disponível a partir do plano Pro",
+  "plan.FREE": "Free",
+  "plan.PRO": "Pro",
+  "plan.ENTERPRISE": "Enterprise",
+  "plan.title": "Planos das contas",
+  "plan.of": "Plano de {name}",
+  "plan.saved": "Plano atualizado",
+  "plan.rule": "Flags com plano mínimo só ligam para contas daquele plano ou acima; um override por usuário vale como cortesia.",
+  "flags.minPlan": "plano {plan}+"
 }

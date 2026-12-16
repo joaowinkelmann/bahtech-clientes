@@ -1,4 +1,4 @@
-import { Download, Gauge, History, Languages, LoaderCircle, LogOut, Pause, Pencil, Play, Plus, Power, RotateCcw, Search, ShieldCheck, X } from 'lucide-react';
+import { Download, Gauge, Lock, Moon, Sun, History, Languages, LoaderCircle, LogOut, Pause, Pencil, Play, Plus, Power, RotateCcw, Search, ShieldCheck, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Console } from './components/Console';
 import { CustomerForm } from './components/CustomerForm';
@@ -6,6 +6,7 @@ import { I18nProvider, LOCALES, useT, type Locale, type MessageKey } from './i18
 import { Dialog, Field, StatusPill, Toasts } from './components/ui';
 import { api, ApiError, type Action, type AuditEntry, type Customer, type Session, type Status } from './lib/api';
 import { maskCpf } from './lib/masks';
+import { useTheme } from './lib/theme';
 
 declare const __APP_VERSION__: string;
 
@@ -128,6 +129,8 @@ function Login({ onLogin }: { onLogin: (s: Session) => void }) {
 function Backoffice({ session, onLogout }: { session: Session; onLogout: () => void }) {
   const { t } = useT();
   const [consoleOpen, setConsoleOpen] = useState(false);
+  const darkAllowed = !!session.flags['ui.dark_mode'];
+  const { theme, toggle } = useTheme(darkAllowed);
   const can = useCallback((p: string) => session.permissions.includes(p), [session]);
   const [name, setName] = useState('');
   const [cpf, setCpf] = useState('');
@@ -209,10 +212,20 @@ function Backoffice({ session, onLogout }: { session: Session; onLogout: () => v
             </button>
           )}
           <LanguageSwitch />
+          <button
+            className="btn btn-ghost btn-sm"
+            onClick={() => (darkAllowed ? toggle() : toast(t('theme.locked')))}
+            aria-label={darkAllowed ? t(theme === 'dark' ? 'theme.toLight' : 'theme.toDark') : t('theme.locked')}
+            title={darkAllowed ? t(theme === 'dark' ? 'theme.toLight' : 'theme.toDark') : t('theme.locked')}
+          >
+            {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+            {!darkAllowed && <Lock size={11} className="-ml-1 text-ink-3" />}
+          </button>
           <span className="hidden text-right leading-tight sm:block">
             <span className="block text-[13px] font-medium">{session.actor.name}</span>
             <span className="inline-flex items-center gap-1 text-[12px] text-ink-3">
               {session.actor.role === 'SUPERADMIN' && <ShieldCheck size={12} />} {t(`role.${session.actor.role}`)}
+              {session.actor.role !== 'SUPERADMIN' && <> · <span className="font-medium text-brand-ink">{t(`plan.${session.plan}`)}</span></>}
             </span>
           </span>
           <button

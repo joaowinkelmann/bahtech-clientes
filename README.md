@@ -54,6 +54,23 @@ Trocar por Unleash, LaunchDarkly, Flagsmith etc. é instanciar o provider OpenFe
 - Flags atuais: `customers.export_csv` (exportação CSV com proteção contra injeção de fórmula), `customers.history` e `mcp.access`. O bloqueio é aplicado **na API**, não só na tela.
 - Testes de drift garantem que o catálogo, o `flags.flagd.json` e as traduções têm exatamente as mesmas flags. No CI, um flagd real (imagem fixada por digest) roda a suíte de integração.
 
+## Planos (Free / Pro / Enterprise)
+
+Cada conta tem um plano (`db/migrations/0003_plans.sql`). Os usuários que uma conta cria herdam o plano dela, e só o superadmin troca planos, pelo console, com auditoria (`user.plan_changed`).
+
+O catálogo de flags declara o **plano mínimo** de cada funcionalidade:
+
+| Flag | Plano |
+|---|---|
+| `customers.history` | todos |
+| `ui.dark_mode` (tema escuro) | Pro+ |
+| `customers.export_csv` | Pro+ |
+| `mcp.access` | Enterprise |
+
+Avaliação no provider do banco: **override do usuário** (cortesia ou trial, vale mesmo abaixo do plano) **> plano mínimo > override global** (serve de kill switch: desliga para todos, mas nunca dá Pro a quem é Free) **> padrão**. O plano também vai no contexto OpenFeature, então o `flags.flagd.json` aplica as mesmas regras com `$evaluators` (por exemplo, `proOrAbove`).
+
+Na tela: o plano aparece ao lado do papel, e o botão de tema aparece com cadeado no Free (ao clicar, explica que o recurso é do Pro). O tema escuro só troca os tokens de cor (`html[data-theme='dark']`), então todos os componentes funcionam nele sem código extra.
+
 ## i18n
 
 - `web/src/i18n/{pt-BR,en}.json`, `t('chave', vars)` tipado (`MessageKey` derivado do pt-BR) e seletor de idioma no topo.

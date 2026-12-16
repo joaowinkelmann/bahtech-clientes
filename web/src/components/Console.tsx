@@ -1,7 +1,7 @@
 import { Activity, Cpu, Database, LoaderCircle, MemoryStick, RefreshCw, Server, ToggleRight } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useT, type MessageKey } from '../i18n';
-import { api, type FlagInfo, type SystemOverview } from '../lib/api';
+import { api, PLANS, type FlagInfo, type Plan, type SystemOverview } from '../lib/api';
 import { Dialog } from './ui';
 
 const bytes = (n: number) => {
@@ -248,6 +248,16 @@ function FlagsTab({ toast }: { toast: (text: string, tone?: 'ok' | 'error') => v
     api.users().then((u) => setUsers(u.filter((x) => x.active)));
   }, []);
 
+  async function changePlan(id: string, plan: Plan) {
+    try {
+      await api.setPlan(id, plan);
+      setUsers((us) => us.map((u) => (u.id === id ? { ...u, plan } : u)));
+      toast(t('plan.saved'));
+    } catch (e) {
+      toast(e instanceof Error ? e.message : t('common.failed'), 'error');
+    }
+  }
+
   async function change(key: string, userId: string | null, c: Choice) {
     try {
       setFlags(await api.setFlag(key, userId, c === 'inherit' ? null : c === 'on'));
@@ -262,8 +272,30 @@ function FlagsTab({ toast }: { toast: (text: string, tone?: 'ok' | 'error') => v
   return (
     <>
     <p className="mb-4 rounded-xl border border-line px-4 py-3 text-[13px] text-ink-2">
-      {editable ? t('flags.providerDb') : t('flags.providerExternal', { provider: flags[0]?.provider ?? '' })}
+      {editable ? t('flags.providerDb') : t('flags.providerExternal', { provider: flags[0]?.provider ?? '' })} {t('plan.rule')}
     </p>
+    {users.length > 0 && (
+      <section className="mb-4 rounded-xl border border-line">
+        <h3 className="border-b border-line px-4 py-3 font-medium">{t('plan.title')}</h3>
+        <ul className="grid gap-2 px-4 py-3">
+          {users.map((u) => (
+            <li key={u.id} className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[13px]">
+                {u.name} <span className="text-ink-3">· {t(`role.${u.role}`)}</span>
+              </span>
+              <select
+                className="input h-8 w-auto py-0 text-[13px]"
+                value={u.plan}
+                onChange={(e) => changePlan(u.id, e.target.value as Plan)}
+                aria-label={t('plan.of', { name: u.name })}
+              >
+                {PLANS.map((p) => <option key={p} value={p}>{t(`plan.${p}`)}</option>)}
+              </select>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
     <ul className="grid gap-4">
       {flags.map((f) => {
         const global = f.overrides.find((o) => o.userId === null);
@@ -274,6 +306,7 @@ function FlagsTab({ toast }: { toast: (text: string, tone?: 'ok' | 'error') => v
                 <p className="font-medium">{t(`flags.desc.${f.key}` as MessageKey)}</p>
                 <p className="mt-0.5 text-[12px] text-ink-3">
                   <span className="code">{f.key}</span> · {t('flags.default', { state: t(f.defaultEnabled ? 'flags.on' : 'flags.off') })}
+                  {f.minPlan && <> · <span className="font-medium text-brand-ink">{t('flags.minPlan', { plan: t(`plan.${f.minPlan}`) })}</span></>}
                 </p>
               </div>
               {editable && <div className="flex items-center gap-2 text-[12px] text-ink-2">

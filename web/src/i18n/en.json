@@ -179,5 +179,16 @@
   "role.VIEWER": "Viewer",
   "flags.providerDb": "Evaluated through OpenFeature with the database provider: changes apply immediately and are audited.",
   "flags.providerExternal": "Evaluated through OpenFeature by the {provider} provider. Rules live outside the app (e.g. flags/flags.flagd.json in git), so this view is read-only.",
-  "flags.desc.ui.dark_mode": "Dark theme"
+  "flags.desc.ui.dark_mode": "Dark theme",
+  "theme.toDark": "Use dark theme",
+  "theme.toLight": "Use light theme",
+  "theme.locked": "Dark theme is available from the Pro plan",
+  "plan.FREE": "Free",
+  "plan.PRO": "Pro",
+  "plan.ENTERPRISE": "Enterprise",
+  "plan.title": "Account plans",
+  "plan.of": "{name}'s plan",
+  "plan.saved": "Plan updated",
+  "plan.rule": "Flags with a minimum plan only turn on for accounts on that plan or above; a per-user override works as a courtesy grant.",
+  "flags.minPlan": "{plan}+ plan"
 }
