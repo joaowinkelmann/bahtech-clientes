@@ -1,6 +1,7 @@
-import { Download, Gauge, Lock, Moon, Sun, History, Languages, LoaderCircle, LogOut, Pause, Pencil, Play, Plus, Power, RotateCcw, Search, ShieldCheck, X } from 'lucide-react';
+import { Download, Gauge, Lock, Sparkles, Moon, Sun, History, Languages, LoaderCircle, LogOut, Pause, Pencil, Play, Plus, Power, RotateCcw, Search, ShieldCheck, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Console } from './components/Console';
+import { UpgradeDialog } from './components/Upgrade';
 import { CustomerForm } from './components/CustomerForm';
 import { I18nProvider, LOCALES, useT, type Locale, type MessageKey } from './i18n';
 import { Dialog, Field, StatusPill, Toasts } from './components/ui';
@@ -71,7 +72,7 @@ function Root() {
   if (session === undefined) return <div className="grid min-h-dvh place-items-center text-ink-3" role="status" aria-label={t('app.loading')}><LoaderCircle className="animate-spin" /></div>;
   return (
     <>
-      {session ? <Backoffice session={session} onLogout={() => setSession(null)} /> : <Login onLogin={setSession} />}
+      {session ? <Backoffice session={session} onLogout={() => setSession(null)} onRefresh={() => api.me().then(setSession).catch(() => {})} /> : <Login onLogin={setSession} />}
       <VersionBadge />
     </>
   );
@@ -126,9 +127,11 @@ function Login({ onLogin }: { onLogin: (s: Session) => void }) {
   );
 }
 
-function Backoffice({ session, onLogout }: { session: Session; onLogout: () => void }) {
+function Backoffice({ session, onLogout, onRefresh }: { session: Session; onLogout: () => void; onRefresh: () => void }) {
   const { t } = useT();
   const [consoleOpen, setConsoleOpen] = useState(false);
+  const [upgradeOpen, setUpgradeOpen] = useState(false);
+  const isAccount = session.actor.role === 'ADMIN';
   const darkAllowed = !!session.flags['ui.dark_mode'];
   const { theme, toggle } = useTheme(darkAllowed);
   const can = useCallback((p: string) => session.permissions.includes(p), [session]);
@@ -211,10 +214,15 @@ function Backoffice({ session, onLogout }: { session: Session; onLogout: () => v
               <Gauge size={15} /> <span className="hidden sm:inline">{t('header.console')}</span>
             </button>
           )}
+          {isAccount && session.plan !== 'ENTERPRISE' && (
+            <button className="btn btn-ghost btn-sm text-brand-ink" onClick={() => setUpgradeOpen(true)} aria-label={t('header.upgrade')}>
+              <Sparkles size={15} /> <span className="hidden sm:inline">{t('header.upgrade')}</span>
+            </button>
+          )}
           <LanguageSwitch />
           <button
             className="btn btn-ghost btn-sm"
-            onClick={() => (darkAllowed ? toggle() : toast(t('theme.locked')))}
+            onClick={() => (darkAllowed ? toggle() : isAccount ? setUpgradeOpen(true) : toast(t('theme.locked')))}
             aria-label={darkAllowed ? t(theme === 'dark' ? 'theme.toLight' : 'theme.toDark') : t('theme.locked')}
             title={darkAllowed ? t(theme === 'dark' ? 'theme.toLight' : 'theme.toDark') : t('theme.locked')}
           >
@@ -400,6 +408,7 @@ function Backoffice({ session, onLogout }: { session: Session; onLogout: () => v
       <ReasonDialog pending={pending} onClose={() => setPending(null)} onConfirm={runAction} />
       <HistorySheet customer={historyOf} onClose={() => setHistoryOf(null)} />
       {session.actor.role === 'SUPERADMIN' && <Console open={consoleOpen} onClose={() => setConsoleOpen(false)} toast={toast} />}
+      {isAccount && <UpgradeDialog open={upgradeOpen} onClose={() => setUpgradeOpen(false)} onUpgraded={onRefresh} toast={toast} />}
       <Toasts items={toasts} />
     </div>
   );

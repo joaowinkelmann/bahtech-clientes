@@ -5,6 +5,11 @@ import type { CustomerRepository } from '../../src/Customers/Domain/CustomerRepo
 import { DrizzleCustomerRepository } from '../../src/Customers/Infrastructure/DrizzleCustomerRepository';
 import { InMemoryCustomerRepository } from '../../src/Customers/Infrastructure/InMemoryCustomerRepository';
 import { Role } from '../../src/Identity/Domain/Role';
+import { BillingService } from '../../src/Billing/Application/BillingService';
+import { DrizzleBillingRepository } from '../../src/Billing/Infrastructure/DrizzleBillingRepository';
+import { FakePaymentGateway } from '../../src/Billing/Infrastructure/FakePaymentGateway';
+import { DrizzleUserRepository } from '../../src/Identity/Infrastructure/DrizzleUserRepository';
+import { UserService } from '../../src/Identity/Application/UserService';
 import { createDb } from '../../src/Shared/Infrastructure/Database';
 import { migrate } from '../../src/Shared/Infrastructure/Migrate';
 import { validInput } from '../unit/Customers/Customer.spec';
@@ -86,5 +91,30 @@ d('Postgres', () => {
       db.pool.query(`INSERT INTO customers (id,name,cpf,phone,cep,city,state,street,district,number,status)
         VALUES ('${ID(9)}','x','123','51999999999','90010150','a','RS','b','c','1','PENDING')`),
     ).rejects.toThrow(/customers_cpf_digits/);
+  });
+
+  it('cobrança: trial, checkout Pix e upgrade persistidos (conta + usuários dela)', async () => {
+    await db.pool.query('TRUNCATE payments, billing_settings, users CASCADE');
+    const users = new DrizzleUserRepository(db.db);
+    const audit = new DrizzleAuditLog(db.db);
+    const gw = new FakePaymentGateway();
+    const billing = new BillingService(new DrizzleBillingRepository(db.db), users, gw, audit, () => now);
+    const svc = new UserService(users, audit, { trialPolicy: () => billing.signupTrial() });
+    const root = { id: 'superadmin', name: 'root', role: Role.SuperAdmin };
+    await billing.updateSettings(root, { trial: { enabled: true, days: 10, plan: 'ENTERPRISE' } });
+    expect((await billing.settings(root)).trial).toEqual({ enabled: true, days: 10, plan: 'ENTERPRISE' });
+    const acc = await svc.create(root, { username: 'conta.pg', name: 'Conta', password: 'senha-forte-123', role: Role.Admin });
+    expect(acc.trialPlan).toBe('ENTERPRISE');
+    const owner = { id: acc.id, name: 'Conta', role: Role.Admin };
+    const mod = await svc.create(owner, { username: 'mod.pg', name: 'Mod', password: 'senha-forte-123', role: Role.Moderator });
+    expect(mod.createdBy).toBe(acc.id);
+    const r = await billing.checkout(owner, { plan: 'PRO', method: 'pix', payerEmail: 'f@conta.com' });
+    gw.settle(r.providerOrderId, 'approved');
+    await billing.handleNotification(r.providerOrderId);
+    await billing.handleNotification(r.providerOrderId);
+    expect((await users.findById(mod.id))!.plan).toBe('PRO');
+    expect((await billing.payments(root))[0]).toMatchObject({ status: 'approved', amountCents: 4990 });
+    const { rows } = await db.pool.query("SELECT count(*)::int n FROM audit_log WHERE action = 'billing.upgraded'");
+    expect(rows[0].n).toBeGreaterThanOrEqual(1);
   });
 });

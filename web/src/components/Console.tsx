@@ -1,8 +1,8 @@
-import { Activity, Cpu, Database, LoaderCircle, MemoryStick, RefreshCw, Server, ToggleRight } from 'lucide-react';
+import { Activity, Cpu, Database, Gift, LoaderCircle, MemoryStick, Receipt, RefreshCw, Server, ToggleRight, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useT, type MessageKey } from '../i18n';
-import { api, PLANS, type FlagInfo, type Plan, type SystemOverview } from '../lib/api';
-import { Dialog } from './ui';
+import { api, money, PLANS, type BillingSettings, type FlagInfo, type PaidPlan, type PaymentRow, type Plan, type SystemOverview } from '../lib/api';
+import { Dialog, Field } from './ui';
 
 const bytes = (n: number) => {
   const u = ['B', 'KB', 'MB', 'GB', 'TB'];
@@ -19,11 +19,11 @@ const TONE = { ok: 'bg-ok', degraded: 'bg-warn', down: 'bg-danger' } as const;
 
 export function Console(props: { open: boolean; onClose: () => void; toast: (text: string, tone?: 'ok' | 'error') => void }) {
   const { t } = useT();
-  const [tab, setTab] = useState<'system' | 'flags'>('system');
+  const [tab, setTab] = useState<'system' | 'flags' | 'billing'>('system');
   return (
     <Dialog open={props.open} onClose={props.onClose} side wide title={t('console.title')} description={t('console.subtitle')}>
       <div className="-mt-1 mb-5 flex gap-1 rounded-xl bg-idle-soft p-1" role="tablist">
-        {(['system', 'flags'] as const).map((k) => (
+        {(['system', 'flags', 'billing'] as const).map((k) => (
           <button
             key={k}
             role="tab"
@@ -33,11 +33,11 @@ export function Console(props: { open: boolean; onClose: () => void; toast: (tex
               tab === k ? 'bg-surface text-ink shadow-[0_1px_2px_oklch(0.2_0.03_265/0.12)]' : 'text-ink-3 hover:text-ink-2'
             }`}
           >
-            {k === 'system' ? <Server size={14} /> : <ToggleRight size={14} />} {t(`console.tab.${k}`)}
+            {k === 'system' ? <Server size={14} /> : k === 'flags' ? <ToggleRight size={14} /> : <Wallet size={14} />} {t(`console.tab.${k}`)}
           </button>
         ))}
       </div>
-      {props.open && (tab === 'system' ? <SystemTab /> : <FlagsTab toast={props.toast} />)}
+      {props.open && (tab === 'system' ? <SystemTab /> : tab === 'flags' ? <FlagsTab toast={props.toast} /> : <BillingTab toast={props.toast} />)}
     </Dialog>
   );
 }
@@ -334,5 +334,143 @@ function FlagsTab({ toast }: { toast: (text: string, tone?: 'ok' | 'error') => v
       })}
     </ul>
     </>
+  );
+}
+
+function BillingTab({ toast }: { toast: (text: string, tone?: 'ok' | 'error') => void }) {
+  const { t, locale } = useT();
+  const [s, setS] = useState<BillingSettings | null>(null);
+  const [provider, setProvider] = useState('');
+  const [payments, setPayments] = useState<PaymentRow[]>([]);
+  const [accounts, setAccounts] = useState<Awaited<ReturnType<typeof api.users>>>([]);
+  const [grant, setGrant] = useState<{ userId: string; plan: PaidPlan; days: number }>({ userId: '', plan: 'PRO', days: 14 });
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    const [cfg, pays, users] = await Promise.all([api.billingSettings(), api.payments(), api.users()]);
+    setS(cfg.settings);
+    setProvider(cfg.provider);
+    setPayments(pays);
+    setAccounts(users.filter((u) => u.role === 'ADMIN' && u.active));
+  }, []);
+  useEffect(() => {
+    load().catch(() => toast(t('common.failed'), 'error'));
+  }, [load]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function save() {
+    if (!s) return;
+    setBusy(true);
+    try {
+      setS(await api.saveBillingSettings(s));
+      toast(t('billing.saved'));
+    } catch (e) {
+      toast(e instanceof Error ? e.message : t('common.failed'), 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function grantTrial() {
+    try {
+      await api.grantTrial(grant.userId, grant.plan, grant.days);
+      toast(t('billing.granted'));
+      void load();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : t('common.failed'), 'error');
+    }
+  }
+
+  if (!s) return <LoaderCircle className="animate-spin text-ink-3" />;
+  const nameOf = (id: string) => accounts.find((a) => a.id === id)?.name ?? id.slice(0, 8);
+  const reais = (cents: number) => (cents / 100).toFixed(2);
+  const cents = (v: string) => Math.round(Number(v.replace(',', '.')) * 100) || 0;
+  const STATUS_TONE = { approved: 'text-ok', pending: 'text-warn', rejected: 'text-danger', expired: 'text-ink-3' } as const;
+
+  return (
+    <div>
+      <p className="mb-4 rounded-xl border border-line px-4 py-3 text-[13px] text-ink-2">
+        {t(`billing.provider.${provider === 'mercadopago' ? 'mercadopago' : provider === 'fake' ? 'fake' : 'disabled'}`)}
+      </p>
+
+      <Section icon={Gift} title={t('billing.trial')}>
+        <label className="flex items-center gap-2.5 text-[13.5px]">
+          <input type="checkbox" className="size-4 accent-[var(--color-brand)]" checked={s.trial.enabled} onChange={(e) => setS({ ...s, trial: { ...s.trial, enabled: e.target.checked } })} />
+          {t('billing.trialAuto')}
+        </label>
+        <div className="mt-3 grid grid-cols-2 gap-3">
+          <Field label={t('billing.trialDays')}>
+            <input className="input num" type="number" min={1} max={90} value={s.trial.days} disabled={!s.trial.enabled} onChange={(e) => setS({ ...s, trial: { ...s.trial, days: Number(e.target.value) } })} />
+          </Field>
+          <Field label={t('billing.trialPlan')}>
+            <select className="input" value={s.trial.plan} disabled={!s.trial.enabled} onChange={(e) => setS({ ...s, trial: { ...s.trial, plan: e.target.value as PaidPlan } })}>
+              {(['PRO', 'ENTERPRISE'] as const).map((p) => <option key={p} value={p}>{t(`plan.${p}`)}</option>)}
+            </select>
+          </Field>
+        </div>
+      </Section>
+
+      <Section icon={Wallet} title={t('billing.prices')} aside={t('billing.perMonth')}>
+        <div className="grid grid-cols-2 gap-3">
+          {(['PRO', 'ENTERPRISE'] as const).map((p) => (
+            <Field key={p} label={t(`plan.${p}`)} hint={money(s.prices[p], locale)}>
+              <input className="input num" inputMode="decimal" defaultValue={reais(s.prices[p])} onChange={(e) => setS({ ...s, prices: { ...s.prices, [p]: cents(e.target.value) } })} />
+            </Field>
+          ))}
+        </div>
+        <div className="mt-3 flex justify-end">
+          <button className="btn btn-primary btn-sm" disabled={busy} onClick={save}>{t('common.save')}</button>
+        </div>
+      </Section>
+
+      <Section icon={Gift} title={t('billing.grant')}>
+        {accounts.length === 0 ? (
+          <p className="text-ink-2">{t('billing.noAccounts')}</p>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto_auto] sm:items-end">
+            <Field label={t('billing.account')}>
+              <select className="input" value={grant.userId} onChange={(e) => setGrant({ ...grant, userId: e.target.value })}>
+                <option value="">{t('billing.pickAccount')}</option>
+                {accounts.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name} · {t(`plan.${a.plan}`)}{a.trialEndsAt && new Date(a.trialEndsAt) > new Date() ? ` · ${t('billing.inTrial')}` : ''}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label={t('billing.trialPlan')}>
+              <select className="input" value={grant.plan} onChange={(e) => setGrant({ ...grant, plan: e.target.value as PaidPlan })}>
+                {(['PRO', 'ENTERPRISE'] as const).map((p) => <option key={p} value={p}>{t(`plan.${p}`)}</option>)}
+              </select>
+            </Field>
+            <Field label={t('billing.trialDays')}>
+              <input className="input num w-24" type="number" min={1} max={90} value={grant.days} onChange={(e) => setGrant({ ...grant, days: Number(e.target.value) })} />
+            </Field>
+            <button className="btn btn-ghost" disabled={!grant.userId} onClick={grantTrial}>{t('billing.grantAction')}</button>
+          </div>
+        )}
+      </Section>
+
+      <Section icon={Receipt} title={t('billing.payments')}>
+        {payments.length === 0 ? (
+          <p className="text-ink-2">{t('billing.noPayments')}</p>
+        ) : (
+          <ul className="grid gap-2">
+            {payments.map((p) => (
+              <li key={p.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-xl border border-line px-4 py-2.5 text-[13px]">
+                <span className="min-w-0">
+                  <span className="font-medium">{nameOf(p.accountId)}</span>
+                  <span className="text-ink-3"> · {t(`plan.${p.plan}`)} · {t(`upgrade.method.${p.method}`)}</span>
+                </span>
+                <span className="flex items-center gap-3">
+                  <span className="num">{money(p.amountCents, locale)}</span>
+                  <span className={`font-medium ${STATUS_TONE[p.status]}`}>{t(`billing.status.${p.status}`)}</span>
+                  <span className="num text-[12px] text-ink-3">{new Date(p.createdAt).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' })}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+    </div>
   );
 }

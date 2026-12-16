@@ -71,6 +71,28 @@ Avaliação no provider do banco: **override do usuário** (cortesia ou trial, v
 
 Na tela: o plano aparece ao lado do papel, e o botão de tema aparece com cadeado no Free (ao clicar, explica que o recurso é do Pro). O tema escuro só troca os tokens de cor (`html[data-theme='dark']`), então todos os componentes funcionam nele sem código extra.
 
+## Cobrança: checkout transparente Mercado Pago e free trial
+
+O admin da conta faz upgrade na própria tela (botão **Fazer upgrade**, ou clicando no tema escuro bloqueado), pagando com **Pix** (QR Code + copia e cola, com acompanhamento automático) ou **cartão** pelo [Card Payment Brick](https://www.mercadopago.com.br/developers/en/docs/checkout-api-orders/payment-integration/websites/cards). Os dados do cartão ficam em iframes do Mercado Pago, o backend só recebe o token (fora do escopo PCI).
+
+Integração pela [Orders API](https://www.mercadopago.com.br/developers/en/docs/checkout-api-orders/integration-model) (`POST /v1/orders`), a recomendada para integrações novas:
+
+- **O valor vem do servidor**, das configurações do superadmin; o navegador só escolhe o plano.
+- **Idempotência:** `X-Idempotency-Key` = id do pagamento local.
+- **O plano só sobe com confirmação.** O webhook `POST /api/webhooks/mercadopago` valida o `x-signature` (HMAC-SHA256 do manifest `id:…;request-id:…;ts:…;`, comparação em tempo constante, janela de 15 min contra replay) e, mesmo assim, **reconsulta o pedido na API** antes de aplicar. Notificação repetida não aplica duas vezes.
+- O upgrade vale para a conta e para todos os usuários criados por ela, nunca rebaixa, e fica no audit log (`billing.upgraded`).
+- **CSP** liberada só para o SDK e os iframes do Mercado Pago.
+
+**Free trial** (console → aba Cobrança): liga o trial automático para contas novas (dias e plano), edita os preços, concede trial manual a uma conta e lista os pagamentos. Durante o trial o plano efetivo é o do trial; quando vence, volta ao contratado sem nenhum job (calculado no login).
+
+| `PAYMENTS_PROVIDER` | Uso |
+|---|---|
+| `mercadopago` | produção/sandbox: `MP_ACCESS_TOKEN`, `MP_PUBLIC_KEY`, `MP_WEBHOOK_SECRET` |
+| `fake` | dev e demo: nada é cobrado, Pix com botão "simular pagamento". **Bloqueado em produção.** |
+| `disabled` | padrão em produção sem credenciais |
+
+Para usar o sandbox: crie uma aplicação em *Suas integrações*, copie as credenciais de teste para o `.env`, cadastre a URL `https://<domínio>/api/webhooks/mercadopago` com o evento **Order** e copie a assinatura secreta para `MP_WEBHOOK_SECRET`.
+
 ## i18n
 
 - `web/src/i18n/{pt-BR,en}.json`, `t('chave', vars)` tipado (`MessageKey` derivado do pt-BR) e seletor de idioma no topo.

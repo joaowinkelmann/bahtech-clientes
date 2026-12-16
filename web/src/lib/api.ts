@@ -88,7 +88,15 @@ export const api = {
   system: () => req<SystemOverview>('GET', '/api/admin/system'),
   flags: () => req<FlagInfo[]>('GET', '/api/admin/flags'),
   setFlag: (key: string, userId: string | null, enabled: boolean | null) => req<FlagInfo[]>('PUT', `/api/admin/flags/${key}`, { userId, enabled }),
-  users: () => req<{ id: string; username: string; name: string; role: Role; active: boolean; plan: Plan }[]>('GET', '/api/users'),
+  users: () => req<{ id: string; username: string; name: string; role: Role; active: boolean; plan: Plan; trialPlan: Plan | null; trialEndsAt: string | null; createdBy: string | null }[]>('GET', '/api/users'),
+  billing: () => req<BillingOverview>('GET', '/api/billing'),
+  checkout: (body: CheckoutBody) => req<CheckoutResult>('POST', '/api/billing/checkout', body),
+  payment: (id: string) => req<{ paymentId: string; status: PaymentStatus; statusDetail: string | null }>('GET', `/api/billing/payments/${id}`),
+  simulatePayment: (id: string) => req<{ status: PaymentStatus }>('POST', `/api/billing/payments/${id}/simulate`),
+  billingSettings: () => req<{ settings: BillingSettings; provider: string }>('GET', '/api/admin/billing/settings'),
+  saveBillingSettings: (s: Partial<BillingSettings>) => req<BillingSettings>('PUT', '/api/admin/billing/settings', s),
+  payments: () => req<PaymentRow[]>('GET', '/api/admin/billing/payments'),
+  grantTrial: (userId: string, plan: PaidPlan, days: number) => req('POST', '/api/admin/billing/trials', { userId, plan, days }),
   setPlan: (id: string, plan: Plan) => req('PUT', `/api/users/${id}/plan`, { plan }),
   exportUrl: '/api/customers/export.csv',
   cep: (cep: string) => req<{ street: string; district: string; city: string; state: string }>('GET', `/api/cep/${cep}`),
@@ -128,3 +136,52 @@ export interface SystemOverview {
   http: { windowSeconds: number; requests: number; errors5xx: number; p50Ms: number; p95Ms: number; topRoutes: { route: string; count: number }[] };
   at: string;
 }
+
+export type PaidPlan = Exclude<Plan, 'FREE'>;
+export type PaymentStatus = 'pending' | 'approved' | 'rejected' | 'expired';
+
+export interface BillingSettings {
+  trial: { enabled: boolean; days: number; plan: PaidPlan };
+  prices: Record<PaidPlan, number>;
+}
+
+export interface BillingOverview {
+  provider: 'mercadopago' | 'fake' | 'disabled';
+  publicKey: string | null;
+  prices: Record<PaidPlan, number>;
+  plan: Plan;
+  effectivePlan: Plan;
+  trial: { plan: Plan; endsAt: string } | null;
+  canPurchase: boolean;
+}
+
+export interface CheckoutBody {
+  plan: PaidPlan;
+  method: 'pix' | 'card';
+  payerEmail: string;
+  card?: { token: string; paymentMethodId: string; installments: number; paymentTypeId?: 'credit_card' | 'debit_card' };
+}
+
+export interface CheckoutResult {
+  paymentId: string;
+  status: PaymentStatus;
+  statusDetail: string | null;
+  pix?: { qrCode: string; qrCodeBase64: string | null; ticketUrl: string | null };
+  challengeUrl: string | null;
+}
+
+export interface PaymentRow {
+  id: string;
+  accountId: string;
+  plan: PaidPlan;
+  amountCents: number;
+  method: 'pix' | 'card';
+  status: PaymentStatus;
+  statusDetail: string | null;
+  provider: string;
+  createdAt: string;
+  approvedAt: string | null;
+}
+
+export const money = (cents: number, locale: string) =>
+  new Intl.NumberFormat(locale, { style: 'currency', currency: 'BRL' }).format(cents / 100);
