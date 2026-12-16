@@ -1,10 +1,12 @@
 import type { EvaluationContext, JsonValue, Provider, ResolutionDetails } from '@openfeature/server-sdk';
 import { ErrorCode, StandardResolutionReasons } from '@openfeature/server-sdk';
+import { isPlan, planAllows } from '../../Billing/Domain/Plan';
 import { FLAGS, isFlagKey, type FlagStore } from '../Domain/FeatureFlag';
 
 /**
  * Provider OpenFeature apoiado no nosso banco: o catálogo vem do código e os overrides
  * (global e por usuário, editados no console) vêm do FlagStore. `targetingKey` = id do usuário.
+ * Precedência: override do usuário (cortesia/trial) > plano mínimo > override global > padrão.
  */
 export class DatabaseFlagProvider implements Provider {
   readonly metadata = { name: 'bahtech-database' } as const;
@@ -17,6 +19,9 @@ export class DatabaseFlagProvider implements Provider {
     const overrides = (await this.store.list()).filter((o) => o.key === flagKey);
     const mine = ctx.targetingKey ? overrides.find((o) => o.userId === ctx.targetingKey) : undefined;
     if (mine) return { value: mine.enabled, reason: StandardResolutionReasons.TARGETING_MATCH, variant: mine.enabled ? 'on' : 'off' };
+    // Entitlement: sem o plano mínimo, nem o override global liga (o global serve de kill switch).
+    const plan = typeof ctx.plan === 'string' && isPlan(ctx.plan) ? ctx.plan : undefined;
+    if (!planAllows(plan, FLAGS[flagKey].minPlan)) return { value: false, reason: StandardResolutionReasons.DISABLED, variant: 'plan' };
     const global = overrides.find((o) => o.userId === null);
     if (global) return { value: global.enabled, reason: StandardResolutionReasons.STATIC, variant: global.enabled ? 'on' : 'off' };
     const def = FLAGS[flagKey].defaultEnabled;

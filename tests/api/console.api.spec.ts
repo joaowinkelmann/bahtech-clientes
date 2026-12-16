@@ -35,7 +35,8 @@ describe('Console do superadmin', () => {
 describe('Feature flags por usuário', () => {
   it('/me traz as flags avaliadas', async () => {
     const me = await ctx.call('GET', '/api/auth/me', { token: ana });
-    expect(me.json.flags).toMatchObject({ 'customers.export_csv': false, 'mcp.access': true });
+    expect(me.json.plan).toBe('FREE');
+    expect(me.json.flags).toMatchObject({ 'customers.export_csv': false, 'mcp.access': false, 'ui.dark_mode': false, 'customers.history': true });
   });
 
   it('CSV fica bloqueado até ligar a flag para o usuário; células perigosas são neutralizadas', async () => {
@@ -48,7 +49,11 @@ describe('Feature flags por usuário', () => {
     expect(r.json).toContain(`"'=HYPERLINK(""x"")"`);
   });
 
-  it('desligar MCP para um usuário bloqueia o endpoint', async () => {
+  it('plano: subir para Enterprise libera MCP e dark mode; override do usuário desliga', async () => {
+    expect((await ctx.call('PUT', `/api/users/${anaId}/plan`, { token: ana, body: { plan: 'ENTERPRISE' } })).status).toBe(403);
+    await ctx.call('PUT', `/api/users/${anaId}/plan`, { token: root, body: { plan: 'ENTERPRISE' } });
+    const me = await ctx.call('GET', '/api/auth/me', { token: ana });
+    expect(me.json.flags).toMatchObject({ 'mcp.access': true, 'ui.dark_mode': true });
     await ctx.call('PUT', '/api/admin/flags/mcp.access', { token: root, body: { userId: anaId, enabled: false } });
     const r = await ctx.call('POST', '/mcp', { token: ana, headers: { accept: 'application/json, text/event-stream' }, body: { jsonrpc: '2.0', id: 1, method: 'tools/list' } });
     expect(r.status).toBe(403);

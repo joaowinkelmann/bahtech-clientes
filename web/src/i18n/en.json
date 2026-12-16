@@ -178,5 +178,6 @@
   "role.MODERATOR": "Moderator",
   "role.VIEWER": "Viewer",
   "flags.providerDb": "Evaluated through OpenFeature with the database provider: changes apply immediately and are audited.",
-  "flags.providerExternal": "Evaluated through OpenFeature by the {provider} provider. Rules live outside the app (e.g. flags/flags.flagd.json in git), so this view is read-only."
+  "flags.providerExternal": "Evaluated through OpenFeature by the {provider} provider. Rules live outside the app (e.g. flags/flags.flagd.json in git), so this view is read-only.",
+  "flags.desc.ui.dark_mode": "Dark theme"
 }

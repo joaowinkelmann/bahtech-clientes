@@ -178,5 +178,6 @@
   "role.MODERATOR": "Moderador",
   "role.VIEWER": "Leitor",
   "flags.providerDb": "Avaliadas via OpenFeature com o provider do banco: as mudanças valem na hora e ficam na auditoria.",
-  "flags.providerExternal": "Avaliadas via OpenFeature pelo provider {provider}. As regras vivem fora da aplicação (ex.: flags/flags.flagd.json no git), por isso aqui é só leitura."
+  "flags.providerExternal": "Avaliadas via OpenFeature pelo provider {provider}. As regras vivem fora da aplicação (ex.: flags/flags.flagd.json no git), por isso aqui é só leitura.",
+  "flags.desc.ui.dark_mode": "Tema escuro"
 }

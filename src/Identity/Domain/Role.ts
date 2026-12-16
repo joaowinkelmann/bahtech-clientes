@@ -19,13 +19,16 @@ export type Permission =
   | 'audit:read'
   | 'users:manage'
   | 'system:read'
-  | 'flags:manage';
+  | 'flags:manage'
+  | 'plans:manage';
 
 /** Quem age: usuário logado na web, token de API ou cliente MCP. */
 export interface Actor {
   id: string;
   name: string;
   role: Role;
+  /** Plano da conta (gating de features). Ausente = Free. */
+  plan?: import('../../Billing/Domain/Plan').Plan;
 }
 
 const VIEWER: Permission[] = ['customers:read'];
@@ -38,7 +41,7 @@ const MODERATOR: Permission[] = [
   'customers:suspend',
 ];
 const ADMIN: Permission[] = [...MODERATOR, 'customers:inactivate', 'customers:reactivate', 'audit:read', 'users:manage'];
-const SUPERADMIN: Permission[] = [...ADMIN, 'customers:anonymize', 'system:read', 'flags:manage'];
+const SUPERADMIN: Permission[] = [...ADMIN, 'customers:anonymize', 'system:read', 'flags:manage', 'plans:manage'];
 
 export const ROLE_PERMISSIONS: Record<Role, ReadonlySet<Permission>> = {
   [Role.Viewer]: new Set(VIEWER),

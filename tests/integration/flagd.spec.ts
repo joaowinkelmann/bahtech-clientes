@@ -16,13 +16,15 @@ d('flagd (flags como código)', () => {
     new FlagdProvider({ host: process.env.TEST_FLAGD_HOST ?? '127.0.0.1', port: Number(port), resolverType: 'rpc' }),
   );
 
-  it('aplica o targeting por papel do arquivo versionado', async () => {
-    const admin = await svc.evaluate({ id: 'a', name: 'A', role: Role.Admin });
-    const viewer = await svc.evaluate({ id: 'v', name: 'V', role: Role.Viewer });
+  it('aplica o targeting por papel e plano do arquivo versionado', async () => {
+    const admin = await svc.evaluate({ id: 'a', name: 'A', role: Role.Admin, plan: 'ENTERPRISE' });
+    const viewer = await svc.evaluate({ id: 'v', name: 'V', role: Role.Viewer, plan: 'ENTERPRISE' });
+    const freeAdmin = await svc.evaluate({ id: 'f', name: 'F', role: Role.Admin, plan: 'FREE' });
     expect(admin['customers.export_csv']).toBe(true);
     expect(viewer['customers.export_csv']).toBe(false);
     expect(viewer['mcp.access']).toBe(false);
     expect(admin['mcp.access']).toBe(true);
+    expect([freeAdmin['ui.dark_mode'], freeAdmin['customers.export_csv'], freeAdmin['mcp.access']]).toEqual([false, false, false]);
   });
 
   it('console fica somente leitura', async () => {

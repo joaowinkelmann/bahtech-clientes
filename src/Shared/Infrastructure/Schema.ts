@@ -2,6 +2,7 @@ import { bigserial, boolean, jsonb, pgEnum, pgTable, text, timestamp, uuid, varc
 
 export const customerStatus = pgEnum('customer_status', ['PENDING', 'ACTIVE', 'SUSPENDED', 'INACTIVE']);
 export const userRole = pgEnum('user_role', ['ADMIN', 'MODERATOR', 'VIEWER']);
+export const planEnum = pgEnum('plan', ['FREE', 'PRO', 'ENTERPRISE']);
 
 export const customers = pgTable('customers', {
   id: uuid('id').primaryKey(),
@@ -26,6 +27,7 @@ export const users = pgTable('users', {
   username: varchar('username', { length: 32 }).notNull().unique(),
   name: varchar('name', { length: 80 }).notNull(),
   role: userRole('role').notNull(),
+  plan: planEnum('plan').notNull().default('FREE'),
   passwordHash: text('password_hash').notNull(),
   active: boolean('active').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull(),

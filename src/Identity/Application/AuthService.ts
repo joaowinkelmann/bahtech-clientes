@@ -1,5 +1,6 @@
 import type { AuditLog } from '../../Audit/Domain/AuditEntry';
 import { DomainError } from '../../Shared/Domain/DomainError';
+import { Plan } from '../../Billing/Domain/Plan';
 import { Role, type Actor } from '../Domain/Role';
 import { normalizeUsername, validatePassword, type UserRepository } from '../Domain/User';
 
@@ -69,12 +70,12 @@ export class AuthService {
 
     let actor: Actor | null = null;
     if (username === this.superUsername) {
-      if (await Bun.password.verify(password ?? '', this.superHash)) actor = { id: SUPERADMIN_ID, name: username, role: Role.SuperAdmin };
+      if (await Bun.password.verify(password ?? '', this.superHash)) actor = { id: SUPERADMIN_ID, name: username, role: Role.SuperAdmin, plan: Plan.Enterprise };
     } else {
       const u = await this.users.findByUsername(username);
       const ok = await Bun.password.verify(password ?? '', u?.passwordHash ?? this.dummyHash);
       if (u && ok && u.active) {
-        actor = { id: u.id, name: u.name, role: u.role };
+        actor = { id: u.id, name: u.name, role: u.role, plan: u.plan };
         await this.users.save({ ...u, lastLoginAt: new Date(now) });
       }
     }
@@ -118,8 +119,8 @@ export class AuthService {
 
   /** Revalida um actor vindo do JWT: usuário pode ter sido desativado ou rebaixado depois do login. */
   async resolve(id: string): Promise<Actor | null> {
-    if (id === SUPERADMIN_ID) return { id, name: this.superUsername, role: Role.SuperAdmin };
+    if (id === SUPERADMIN_ID) return { id, name: this.superUsername, role: Role.SuperAdmin, plan: Plan.Enterprise };
     const u = await this.users.findById(id);
-    return u && u.active ? { id: u.id, name: u.name, role: u.role } : null;
+    return u && u.active ? { id: u.id, name: u.name, role: u.role, plan: u.plan } : null;
   }
 }

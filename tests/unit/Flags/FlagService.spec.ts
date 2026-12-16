@@ -6,8 +6,8 @@ import { Role, type Actor } from '../../../src/Identity/Domain/Role';
 import { DomainError, ForbiddenError } from '../../../src/Shared/Domain/DomainError';
 
 const root: Actor = { id: 'superadmin', name: 'root', role: Role.SuperAdmin };
-const ana: Actor = { id: 'u-ana', name: 'Ana', role: Role.Admin };
-const bia: Actor = { id: 'u-bia', name: 'Bia', role: Role.Admin };
+const ana: Actor = { id: 'u-ana', name: 'Ana', role: Role.Admin, plan: 'ENTERPRISE' };
+const bia: Actor = { id: 'u-bia', name: 'Bia', role: Role.Admin, plan: 'ENTERPRISE' };
 
 let svc: FlagService;
 let audit: InMemoryAuditLog;
@@ -19,11 +19,13 @@ beforeEach(() => {
 describe('FlagService', () => {
   it('sem override vale o padrão do catálogo', async () => {
     const f = await svc.evaluate(ana);
-    expect(f['customers.export_csv']).toBe(false);
+    expect(f['customers.export_csv']).toBe(true);
     expect(f['mcp.access']).toBe(true);
   });
 
   it('override global vale para todos; override do usuário vence o global', async () => {
+    await svc.set(root, 'customers.export_csv', null, false);
+    expect((await svc.evaluate(ana))['customers.export_csv']).toBe(false);
     await svc.set(root, 'customers.export_csv', null, true);
     expect((await svc.evaluate(ana))['customers.export_csv']).toBe(true);
     await svc.set(root, 'customers.export_csv', 'u-bia', false);
@@ -63,7 +65,8 @@ describe('FlagService', () => {
     await svc.set(root, 'customers.export_csv', 'u-ana', true);
     const l = await svc.list(root);
     const csv = l.find((f) => f.key === 'customers.export_csv')!;
-    expect(csv.defaultEnabled).toBe(false);
+    expect(csv.defaultEnabled).toBe(true);
+    expect(csv.minPlan).toBe('PRO');
     expect(csv.overrides).toEqual([{ userId: 'u-ana', enabled: true }]);
   });
 });

@@ -1,4 +1,5 @@
 import type { AuditLog } from '../../Audit/Domain/AuditEntry';
+import { isPlan, Plan } from '../../Billing/Domain/Plan';
 import { authorize } from '../../Shared/Domain/Authorize';
 import { collect, ConflictError, DomainError, ForbiddenError, NotFoundError } from '../../Shared/Domain/DomainError';
 import { canManageRole, Role, type Actor } from '../Domain/Role';
@@ -9,6 +10,8 @@ export interface CreateUserInput {
   name: string;
   password: string;
   role: Role;
+  /** Só o superadmin escolhe; os demais criam usuários no plano da própria conta. */
+  plan?: Plan;
 }
 
 export class UserService {
@@ -46,6 +49,7 @@ export class UserService {
       username: v.username,
       name: v.name,
       role: input.role,
+      plan: actor.role === Role.SuperAdmin ? (input.plan && isPlan(input.plan) ? input.plan : Plan.Free) : (actor.plan ?? Plan.Free),
       passwordHash: await Bun.password.hash(v.password),
       active: true,
       createdAt: new Date(),
@@ -67,6 +71,19 @@ export class UserService {
     const after = { ...before, active };
     await this.log(actor, active ? 'user.enabled' : 'user.disabled', id, before, after);
     return after;
+  }
+
+  async setPlan(actor: Actor, id: string, plan: Plan): Promise<UserView> {
+    authorize(actor, 'plans:manage');
+    if (!isPlan(plan)) throw new DomainError('Plano inválido', 'plan');
+    const u = await this.users.findById(id);
+    if (!u) throw new NotFoundError('Usuário não encontrado');
+    await this.users.save({ ...u, plan });
+    await this.audit.record({
+      at: new Date(), actor, action: 'user.plan_changed', entityType: 'user', entityId: id,
+      before: { plan: u.plan }, after: { plan }, changes: ['plan'], reason: null, via: 'web', ip: null,
+    });
+    return { ...toUserView(u), plan };
   }
 
   private async log(actor: Actor, action: string, id: string, before: UserView | null, after: UserView | null) {

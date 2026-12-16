@@ -33,7 +33,7 @@ export class FlagService {
   async evaluate(actor: Actor): Promise<Record<FlagKey, boolean>> {
     if (actor.role === Role.SuperAdmin) return Object.fromEntries(FLAG_KEYS.map((k) => [k, true])) as Record<FlagKey, boolean>;
     await this.ready;
-    const ctx = { targetingKey: actor.id, role: actor.role };
+    const ctx = { targetingKey: actor.id, role: actor.role, plan: actor.plan ?? 'FREE' };
     const values = await Promise.all(FLAG_KEYS.map((k) => this.client.getBooleanValue(k, FLAGS[k].defaultEnabled, ctx)));
     return Object.fromEntries(FLAG_KEYS.map((k, i) => [k, values[i]])) as Record<FlagKey, boolean>;
   }
@@ -49,6 +49,7 @@ export class FlagService {
       key,
       description: FLAGS[key].description,
       defaultEnabled: FLAGS[key].defaultEnabled,
+      minPlan: FLAGS[key].minPlan as string | null,
       provider: this.providerName,
       editable: this.editable,
       overrides: overrides.filter((o) => o.key === key).map(({ userId, enabled }) => ({ userId, enabled })),

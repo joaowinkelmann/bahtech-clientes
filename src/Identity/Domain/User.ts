@@ -1,4 +1,5 @@
 import { DomainError } from '../../Shared/Domain/DomainError';
+import type { Plan } from '../../Billing/Domain/Plan';
 import { Role } from './Role';
 
 export interface UserRecord {
@@ -6,6 +7,7 @@ export interface UserRecord {
   username: string;
   name: string;
   role: Role;
+  plan: Plan;
   passwordHash: string;
   active: boolean;
   createdAt: Date;
