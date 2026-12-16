@@ -110,13 +110,13 @@ describe('Ciclo de vida do cliente', () => {
 
   it('não edita cliente inativo', () => {
     const c = fresh();
-    c.inactivate('x', now);
+    c.inactivate('Cadastro duplicado', now);
     expect(() => c.update(validInput, now)).toThrow(/inativo/i);
   });
 
   it('inativo pode ser reativado', () => {
     const c = fresh();
-    c.inactivate('x', now);
+    c.inactivate('Cadastro duplicado', now);
     c.reactivate(now);
     expect(c.status).toBe(CustomerStatus.Active);
   });
