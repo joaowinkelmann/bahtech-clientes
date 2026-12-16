@@ -1,0 +1,62 @@
+export enum Role {
+  SuperAdmin = 'SUPERADMIN',
+  Admin = 'ADMIN',
+  Moderator = 'MODERATOR',
+  Viewer = 'VIEWER',
+}
+
+export type Permission =
+  | 'customers:read'
+  | 'customers:read_pii'
+  | 'customers:create'
+  | 'customers:update'
+  | 'customers:activate'
+  | 'customers:suspend'
+  | 'customers:inactivate'
+  | 'customers:reactivate'
+  | 'customers:anonymize'
+  | 'audit:read'
+  | 'users:manage'
+  | 'system:read';
+
+/** Quem age: usuário logado na web, token de API ou cliente MCP. */
+export interface Actor {
+  id: string;
+  name: string;
+  role: Role;
+}
+
+const VIEWER: Permission[] = ['customers:read'];
+const MODERATOR: Permission[] = [
+  ...VIEWER,
+  'customers:read_pii',
+  'customers:create',
+  'customers:update',
+  'customers:activate',
+  'customers:suspend',
+];
+const ADMIN: Permission[] = [...MODERATOR, 'customers:inactivate', 'customers:reactivate', 'audit:read', 'users:manage'];
+const SUPERADMIN: Permission[] = [...ADMIN, 'customers:anonymize', 'system:read'];
+
+export const ROLE_PERMISSIONS: Record<Role, ReadonlySet<Permission>> = {
+  [Role.Viewer]: new Set(VIEWER),
+  [Role.Moderator]: new Set(MODERATOR),
+  [Role.Admin]: new Set(ADMIN),
+  [Role.SuperAdmin]: new Set(SUPERADMIN),
+};
+
+const RANK: Record<Role, number> = { [Role.Viewer]: 1, [Role.Moderator]: 2, [Role.Admin]: 3, [Role.SuperAdmin]: 4 };
+
+export const ROLE_LABEL: Record<Role, string> = {
+  [Role.SuperAdmin]: 'Superadmin',
+  [Role.Admin]: 'Admin',
+  [Role.Moderator]: 'Moderador',
+  [Role.Viewer]: 'Leitor',
+};
+
+export const can = (role: Role, p: Permission) => ROLE_PERMISSIONS[role]?.has(p) ?? false;
+
+/** Um papel só cria/edita usuários de papéis estritamente abaixo dele. */
+export const canManageRole = (actor: Role, target: Role) => can(actor, 'users:manage') && RANK[actor] > RANK[target];
+
+export const permissionsOf = (role: Role): Permission[] => [...ROLE_PERMISSIONS[role]];

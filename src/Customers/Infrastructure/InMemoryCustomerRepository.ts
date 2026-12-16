@@ -1,0 +1,48 @@
+import { Customer, type CustomerProps } from '../Domain/Customer';
+import { foldName, type CustomerFilter, type CustomerRepository, type Page } from '../Domain/CustomerRepository';
+import { CustomerStatus } from '../Domain/CustomerStatus';
+
+export class InMemoryCustomerRepository implements CustomerRepository {
+  private rows = new Map<string, CustomerProps>();
+
+  async findById(id: string) {
+    const r = this.rows.get(id);
+    return r ? Customer.restore(r) : null;
+  }
+
+  async findByCpf(cpf: string) {
+    for (const r of this.rows.values()) if (r.cpf === cpf) return Customer.restore(r);
+    return null;
+  }
+
+  async save(c: Customer) {
+    this.rows.set(c.id, c.toSnapshot());
+  }
+
+  async delete(id: string) {
+    this.rows.delete(id);
+  }
+
+  async list(f: CustomerFilter): Promise<Page<Customer>> {
+    const page = Math.max(1, f.page ?? 1);
+    const pageSize = Math.min(100, Math.max(1, f.pageSize ?? 20));
+    const name = f.name ? foldName(f.name) : '';
+    const all = [...this.rows.values()]
+      .filter((r) => !name || foldName(r.name).includes(name))
+      .filter((r) => !f.cpf || r.cpf.includes(f.cpf))
+      .filter((r) => (f.status ? r.status === f.status : f.includeInactive || r.status !== CustomerStatus.Inactive))
+      .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+    return {
+      items: all.slice((page - 1) * pageSize, page * pageSize).map((r) => Customer.restore(r)),
+      total: all.length,
+      page,
+      pageSize,
+    };
+  }
+
+  async countByStatus() {
+    const out = Object.fromEntries(Object.values(CustomerStatus).map((s) => [s, 0])) as Record<CustomerStatus, number>;
+    for (const r of this.rows.values()) out[r.status]++;
+    return out;
+  }
+}

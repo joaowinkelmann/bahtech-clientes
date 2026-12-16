@@ -131,3 +131,21 @@ describe('CustomerService', () => {
     expect(p.page).toBe(2);
   });
 });
+
+describe('eventos de auditoria de status', () => {
+  it('usa nomes no particípio', async () => {
+    await svc.register(mod, validInput);
+    await svc.changeStatus(mod, 'c1', 'activate');
+    await svc.changeStatus(mod, 'c1', 'suspend', 'Atraso no pagamento');
+    await svc.changeStatus(admin, 'c1', 'inactivate', 'Encerrou contrato');
+    await svc.changeStatus(admin, 'c1', 'reactivate');
+    const actions = (await audit.list({ entityId: 'c1' })).map((e) => e.action);
+    expect(actions).toEqual([
+      'customer.created',
+      'customer.activated',
+      'customer.suspended',
+      'customer.inactivated',
+      'customer.reactivated',
+    ]);
+  });
+});
