@@ -1,4 +1,4 @@
-import { bigserial, boolean, char, jsonb, pgEnum, pgTable, text, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';
+import { bigserial, boolean, jsonb, pgEnum, pgTable, text, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';
 
 export const customerStatus = pgEnum('customer_status', ['PENDING', 'ACTIVE', 'SUSPENDED', 'INACTIVE']);
 export const userRole = pgEnum('user_role', ['ADMIN', 'MODERATOR', 'VIEWER']);
@@ -6,11 +6,11 @@ export const userRole = pgEnum('user_role', ['ADMIN', 'MODERATOR', 'VIEWER']);
 export const customers = pgTable('customers', {
   id: uuid('id').primaryKey(),
   name: varchar('name', { length: 120 }).notNull(),
-  cpf: char('cpf', { length: 11 }).notNull().unique(),
+  cpf: varchar('cpf', { length: 11 }).notNull().unique(),
   phone: varchar('phone', { length: 11 }).notNull(),
-  cep: char('cep', { length: 8 }).notNull(),
+  cep: varchar('cep', { length: 8 }).notNull(),
   city: varchar('city', { length: 80 }).notNull(),
-  state: char('state', { length: 2 }).notNull(),
+  state: varchar('state', { length: 2 }).notNull(),
   street: varchar('street', { length: 160 }).notNull(),
   district: varchar('district', { length: 80 }).notNull(),
   number: varchar('number', { length: 10 }).notNull(),
