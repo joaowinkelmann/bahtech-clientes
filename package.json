@@ -1,0 +1,46 @@
+{
+  "name": "bahtech-clientes",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.4.5",
+  "workspaces": ["web"],
+  "scripts": {
+    "dev": "bun run --watch src/index.ts",
+    "dev:web": "cd web && bun run dev",
+    "build": "bun run build:api && bun run build:web",
+    "build:api": "rm -rf dist && bun build src/index.ts --outdir dist --target bun --minify --sourcemap --external argon2",
+    "build:web": "cd web && bun run build",
+    "start": "NODE_ENV=production bun dist/index.js",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "bun src/Shared/Infrastructure/Migrate.ts",
+    "db:seed": "bun src/Shared/Infrastructure/Seed.ts",
+    "mcp:stdio": "bun src/Mcp/Interfaces/stdio.ts",
+    "test": "bun test tests",
+    "test:cov": "bun test tests --coverage",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "@elysia/cors": "^1.4.3",
+    "@elysia/jwt": "^1.4.2",
+    "@elysia/openapi": "^1.4.17",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "argon2": "^0.45.3",
+    "drizzle-orm": "^0.45.4",
+    "elysia": "^1.4",
+    "elysia-rate-limit": "^5.1.2",
+    "pg": "^8.23.1",
+    "pino": "^10.4.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/bun": "^1.4.5",
+    "@types/pg": "^8.23.1",
+    "drizzle-kit": "^0.31.11",
+    "eslint": "^10.17.0",
+    "typescript": "^7.0.2",
+    "typescript-eslint": "^8.76.0"
+  }
+}
