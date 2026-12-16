@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "packageManager": "bun@1.4.5",
-  "workspaces": ["web"],
+  "workspaces": [
+    "web"
+  ],
   "scripts": {
     "dev": "bun run --watch src/index.ts",
     "dev:web": "cd web && bun run dev",
@@ -18,8 +20,7 @@
     "mcp:stdio": "bun src/Mcp/Interfaces/stdio.ts",
     "test": "bun test tests",
     "test:cov": "bun test tests --coverage",
-    "typecheck": "tsc --noEmit",
-    "lint": "eslint ."
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@elysia/cors": "^1.4.3",

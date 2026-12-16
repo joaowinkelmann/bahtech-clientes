@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { Pool } from 'pg';
 
 /** Aplica db/migrations/*.sql em ordem, uma vez cada, dentro de transação. */
-export async function migrate(url: string, dir = join(import.meta.dir, '../../../db/migrations'), log = console.log) {
+export async function migrate(url: string, dir = process.env.MIGRATIONS_DIR ?? join(process.cwd(), 'db/migrations'), log = console.log) {
   const pool = new Pool({ connectionString: url, max: 1 });
   const client = await pool.connect();
   try {

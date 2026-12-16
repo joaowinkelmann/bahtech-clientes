@@ -1,0 +1,53 @@
+name: bahtech
+
+x-hardening: &hardening
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: ["ALL"]
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  bahtech:
+    <<: *hardening
+    image: bahtech-clientes:${APP_VERSION:-latest}
+    container_name: bahtech
+    env_file: .env
+    environment:
+      APP_VERSION: ${APP_VERSION:-dev}
+    read_only: true
+    tmpfs: ["/tmp"]
+    ports:
+      - "127.0.0.1:${HOST_PORT:-8096}:8080" # só loopback; exposição pública via proxy/Cloudflare Tunnel
+    depends_on:
+      bahtech-db:
+        condition: service_healthy
+    networks: [internal, edge]
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 384M }
+
+  bahtech-db:
+    <<: *hardening
+    image: postgres:18-alpine
+    container_name: bahtech-db
+    cap_add: [CHOWN, SETUID, SETGID, FOWNER, DAC_OVERRIDE]
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - bahtech-pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      retries: 10
+    networks: [internal] # banco sem porta publicada
+
+networks:
+  internal: { internal: true }
+  edge: {}
+
+volumes:
+  bahtech-pgdata:

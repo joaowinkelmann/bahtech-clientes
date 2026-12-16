@@ -24,7 +24,7 @@ const CSP = [
 ].join('; ');
 
 export function createApp(c: Container, opts: { webDist?: string } = {}) {
-  const webDist = opts.webDist ?? join(import.meta.dir, '../web/dist');
+  const webDist = opts.webDist ?? join(process.cwd(), 'web/dist');
   const app = new Elysia()
     .onError(({ error, code, set }) => {
       const mapped = toHttpError(error);
