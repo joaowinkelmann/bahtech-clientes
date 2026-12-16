@@ -75,7 +75,7 @@ export class AuthService {
       const u = await this.users.findByUsername(username);
       const ok = await Bun.password.verify(password ?? '', u?.passwordHash ?? this.dummyHash);
       if (u && ok && u.active) {
-        actor = { id: u.id, name: u.name, role: u.role, plan: effectivePlan(u, new Date(now)) };
+        actor = { id: u.id, name: u.name, role: u.role, plan: effectivePlan(u, new Date(now)), account: u.createdBy ?? u.id, channel: u.releaseChannel };
         await this.users.save({ ...u, lastLoginAt: new Date(now) });
       }
     }
@@ -121,6 +121,6 @@ export class AuthService {
   async resolve(id: string): Promise<Actor | null> {
     if (id === SUPERADMIN_ID) return { id, name: this.superUsername, role: Role.SuperAdmin, plan: Plan.Enterprise };
     const u = await this.users.findById(id);
-    return u && u.active ? { id: u.id, name: u.name, role: u.role, plan: effectivePlan(u, this.opts.now()) } : null;
+    return u && u.active ? { id: u.id, name: u.name, role: u.role, plan: effectivePlan(u, this.opts.now()), account: u.createdBy ?? u.id, channel: u.releaseChannel } : null;
   }
 }

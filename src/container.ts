@@ -14,6 +14,7 @@ import { FlagdProvider } from '@openfeature/flagd-provider';
 import { FlagService } from './Flags/Application/FlagService';
 import { DrizzleFlagStore } from './Flags/Infrastructure/DrizzleFlagStore';
 import { InMemoryFlagStore } from './Flags/Infrastructure/InMemoryFlagStore';
+import { startPostgresFlagBus } from './Flags/Infrastructure/PostgresFlagBus';
 import { RequestMetrics } from './System/Application/RequestMetrics';
 import { SystemService } from './System/Application/SystemService';
 import { CgroupProbe } from './System/Infrastructure/CgroupProbe';
@@ -65,6 +66,7 @@ export async function buildContainer(config: Config, overrides: { cep?: CepLooku
     const userRepo = new InMemoryUserRepository();
     const auth = await AuthService.create(userRepo, audit, { superAdmin: config.superAdmin });
     const billing = new BillingService(new InMemoryBillingRepository(), userRepo, gateway, audit);
+    const flags = new FlagService(new InMemoryFlagStore(), audit, flagProvider());
     return {
       billing,
       gateway,
@@ -73,10 +75,10 @@ export async function buildContainer(config: Config, overrides: { cep?: CepLooku
       cep,
       auth,
       customers: new CustomerService(new InMemoryCustomerRepository(), audit),
-      flags: new FlagService(new InMemoryFlagStore(), audit, flagProvider()),
+      flags,
       metrics,
       system: new SystemService({ container: () => cgroup.sample(), databases: async () => [] }, metrics, info),
-      users: new UserService(userRepo, audit, { reserved: [config.superAdmin.username], trialPolicy: () => billing.signupTrial() }),
+      users: new UserService(userRepo, audit, { reserved: [config.superAdmin.username], trialPolicy: () => billing.signupTrial(), onEntitlementChange: () => flags.emit(null) }),
       ping: async () => true,
       close: async () => {},
     };
@@ -87,20 +89,23 @@ export async function buildContainer(config: Config, overrides: { cep?: CepLooku
   const auth = await AuthService.create(userRepo, audit, { superAdmin: config.superAdmin });
   const pg = new PostgresProbe(config.databaseUrl, config.replicaUrls);
   const billing = new BillingService(new DrizzleBillingRepository(db), userRepo, gateway, audit);
+  const flags = new FlagService(new DrizzleFlagStore(db), audit, flagProvider());
+  const stopBus = await startPostgresFlagBus(config.databaseUrl, flags, (payload) => pool.query('SELECT pg_notify($1, $2)', ['bahtech_flags', payload]));
   return {
     billing,
     gateway,
     config,
-    flags: new FlagService(new DrizzleFlagStore(db), audit, flagProvider()),
+    flags,
     metrics,
     system: new SystemService({ container: () => cgroup.sample(), databases: () => pg.status() }, metrics, info),
     audit,
     cep,
     auth,
     customers: new CustomerService(new DrizzleCustomerRepository(db), audit),
-    users: new UserService(userRepo, audit, { reserved: [config.superAdmin.username], trialPolicy: () => billing.signupTrial() }),
+    users: new UserService(userRepo, audit, { reserved: [config.superAdmin.username], trialPolicy: () => billing.signupTrial(), onEntitlementChange: () => flags.emit(null) }),
     ping: async () => (await pool.query('SELECT 1')).rowCount === 1,
     close: async () => {
+      await stopBus();
       await pg.close();
       await pool.end();
     },

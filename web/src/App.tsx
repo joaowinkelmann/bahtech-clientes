@@ -69,6 +69,22 @@ function Root() {
   useEffect(() => {
     api.me().then(setSession).catch(() => setSession(null));
   }, []);
+  // Tempo real: flags, rollouts, canal e plano mudam sem novo login (SSE + reavaliação da sessão).
+  const loggedIn = !!session;
+  useEffect(() => {
+    if (!loggedIn) return;
+    const es = new EventSource('/api/events');
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    es.addEventListener('flags', () => {
+      clearTimeout(timer);
+      // jitter: milhares de telas não batem no /me no mesmo milissegundo
+      timer = setTimeout(() => api.me().then(setSession).catch(() => {}), Math.random() * 800);
+    });
+    return () => {
+      clearTimeout(timer);
+      es.close();
+    };
+  }, [loggedIn]);
   if (session === undefined) return <div className="grid min-h-dvh place-items-center text-ink-3" role="status" aria-label={t('app.loading')}><LoaderCircle className="animate-spin" /></div>;
   return (
     <>
@@ -132,6 +148,9 @@ function Backoffice({ session, onLogout, onRefresh }: { session: Session; onLogo
   const [consoleOpen, setConsoleOpen] = useState(false);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const isAccount = session.actor.role === 'ADMIN';
+  // Feature canary: tabela mais densa. Some na hora se a conta for fixada no canal estável.
+  const compact = !!session.flags['ui.compact_table'];
+  const pad = compact ? 'py-2' : 'py-3';
   const darkAllowed = !!session.flags['ui.dark_mode'];
   const { theme, toggle } = useTheme(darkAllowed);
   const can = useCallback((p: string) => session.permissions.includes(p), [session]);
@@ -234,6 +253,7 @@ function Backoffice({ session, onLogout, onRefresh }: { session: Session; onLogo
             <span className="inline-flex items-center gap-1 text-[12px] text-ink-3">
               {session.actor.role === 'SUPERADMIN' && <ShieldCheck size={12} />} {t(`role.${session.actor.role}`)}
               {session.actor.role !== 'SUPERADMIN' && <> · <span className="font-medium text-brand-ink">{t(`plan.${session.plan}`)}</span></>}
+              {session.actor.channel === 'canary' && <> · <span className="font-medium text-warn">{t('channel.badge.canary')}</span></>}
             </span>
           </span>
           <button
@@ -344,18 +364,27 @@ function Backoffice({ session, onLogout, onRefresh }: { session: Session; onLogo
               </thead>
               <tbody className={`divide-y divide-line transition-opacity ${loading ? 'opacity-60' : ''}`}>
                 {data.items.map((c) => (
-                  <tr key={c.id} className="align-top hover:bg-canvas/60">
-                    <td className="px-4 py-3">
-                      <div className="font-medium">{c.name}</div>
-                      <div className="mt-1 flex items-center gap-2">
-                        <StatusPill status={c.status} />
-                        {c.statusReason && <span className="truncate text-[12px] text-ink-3" title={c.statusReason}>{c.statusReason}</span>}
-                      </div>
+                  <tr key={c.id} className={`hover:bg-canvas/60 ${compact ? 'align-middle' : 'align-top'}`}>
+                    <td className={`px-4 ${pad}`}>
+                      {compact ? (
+                        <div className="flex items-center gap-2">
+                          <span className="font-medium whitespace-nowrap">{c.name}</span>
+                          <StatusPill status={c.status} />
+                        </div>
+                      ) : (
+                        <>
+                          <div className="font-medium">{c.name}</div>
+                          <div className="mt-1 flex items-center gap-2">
+                            <StatusPill status={c.status} />
+                            {c.statusReason && <span className="truncate text-[12px] text-ink-3" title={c.statusReason}>{c.statusReason}</span>}
+                          </div>
+                        </>
+                      )}
                     </td>
-                    <td className="num px-4 py-3 whitespace-nowrap">{c.cpf}</td>
-                    <td className="num px-4 py-3 whitespace-nowrap">{c.phone}</td>
-                    <td className="min-w-[240px] px-4 py-3 text-ink-2">{c.fullAddress}</td>
-                    <td className="w-px px-4 py-3">
+                    <td className={`num px-4 whitespace-nowrap ${pad}`}>{c.cpf}</td>
+                    <td className={`num px-4 whitespace-nowrap ${pad}`}>{c.phone}</td>
+                    <td className={`px-4 text-ink-2 ${pad} ${compact ? 'max-w-[340px] truncate' : 'min-w-[240px]'}`} title={compact ? c.fullAddress : undefined}>{c.fullAddress}</td>
+                    <td className={`w-px px-4 ${pad}`}>
                       <RowActions c={c} can={can} history={session.flags['customers.history']} onEdit={() => { setEditing(c); setFormOpen(true); }} onAction={(a) => setPending({ c, action: a })} onHistory={() => setHistoryOf(c)} />
                     </td>
                   </tr>

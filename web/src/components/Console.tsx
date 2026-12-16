@@ -1,7 +1,7 @@
-import { Activity, Cpu, Database, Gift, LoaderCircle, MemoryStick, Receipt, RefreshCw, Server, ToggleRight, Wallet } from 'lucide-react';
+import { Activity, Cpu, Database, FlaskConical, Gift, LoaderCircle, MemoryStick, Receipt, RefreshCw, Rocket, Server, Shield, ToggleRight, Users, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useT, type MessageKey } from '../i18n';
-import { api, money, PLANS, type BillingSettings, type FlagInfo, type PaidPlan, type PaymentRow, type Plan, type SystemOverview } from '../lib/api';
+import { api, CHANNELS, money, PLANS, type Channel, type BillingSettings, type FlagInfo, type PaidPlan, type PaymentRow, type Plan, type SystemOverview } from '../lib/api';
 import { Dialog, Field } from './ui';
 
 const bytes = (n: number) => {
@@ -19,11 +19,11 @@ const TONE = { ok: 'bg-ok', degraded: 'bg-warn', down: 'bg-danger' } as const;
 
 export function Console(props: { open: boolean; onClose: () => void; toast: (text: string, tone?: 'ok' | 'error') => void }) {
   const { t } = useT();
-  const [tab, setTab] = useState<'system' | 'flags' | 'billing'>('system');
+  const [tab, setTab] = useState<'system' | 'flags' | 'releases' | 'billing'>('system');
   return (
     <Dialog open={props.open} onClose={props.onClose} side wide title={t('console.title')} description={t('console.subtitle')}>
       <div className="-mt-1 mb-5 flex gap-1 rounded-xl bg-idle-soft p-1" role="tablist">
-        {(['system', 'flags', 'billing'] as const).map((k) => (
+        {(['system', 'flags', 'releases', 'billing'] as const).map((k) => (
           <button
             key={k}
             role="tab"
@@ -33,11 +33,11 @@ export function Console(props: { open: boolean; onClose: () => void; toast: (tex
               tab === k ? 'bg-surface text-ink shadow-[0_1px_2px_oklch(0.2_0.03_265/0.12)]' : 'text-ink-3 hover:text-ink-2'
             }`}
           >
-            {k === 'system' ? <Server size={14} /> : k === 'flags' ? <ToggleRight size={14} /> : <Wallet size={14} />} {t(`console.tab.${k}`)}
+            {k === 'system' ? <Server size={14} /> : k === 'flags' ? <ToggleRight size={14} /> : k === 'releases' ? <Rocket size={14} /> : <Wallet size={14} />} {t(`console.tab.${k}`)}
           </button>
         ))}
       </div>
-      {props.open && (tab === 'system' ? <SystemTab /> : tab === 'flags' ? <FlagsTab toast={props.toast} /> : <BillingTab toast={props.toast} />)}
+      {props.open && (tab === 'system' ? <SystemTab /> : tab === 'flags' ? <FlagsTab toast={props.toast} /> : tab === 'releases' ? <ReleasesTab toast={props.toast} /> : <BillingTab toast={props.toast} />)}
     </Dialog>
   );
 }
@@ -471,6 +471,132 @@ function BillingTab({ toast }: { toast: (text: string, tone?: 'ok' | 'error') =>
           </ul>
         )}
       </Section>
+    </div>
+  );
+}
+
+const PERCENTS = [0, 10, 25, 50, 100];
+
+function ReleasesTab({ toast }: { toast: (text: string, tone?: 'ok' | 'error') => void }) {
+  const { t } = useT();
+  const [flags, setFlags] = useState<FlagInfo[] | null>(null);
+  const [accounts, setAccounts] = useState<Awaited<ReturnType<typeof api.users>>>([]);
+  const load = useCallback(async () => {
+    const [f, u] = await Promise.all([api.flags(), api.users()]);
+    setFlags(f);
+    setAccounts(u.filter((x) => x.role === 'ADMIN' && x.active));
+  }, []);
+  useEffect(() => {
+    load().catch(() => toast(t('common.failed'), 'error'));
+  }, [load]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function channel(id: string, c: Channel) {
+    try {
+      await api.setChannel(id, c);
+      setAccounts((as) => as.map((a) => (a.id === id ? { ...a, releaseChannel: c } : a)));
+      toast(t(`channel.saved.${c}`));
+    } catch (e) {
+      toast(e instanceof Error ? e.message : t('common.failed'), 'error');
+    }
+  }
+
+  async function rollout(key: string, stage: 'ga' | 'canary', percent: number) {
+    try {
+      setFlags(await api.setRollout(key, stage, percent));
+      toast(t(stage === 'ga' ? 'rollout.promoted' : 'rollout.saved'));
+    } catch (e) {
+      toast(e instanceof Error ? e.message : t('common.failed'), 'error');
+    }
+  }
+
+  if (!flags) return <LoaderCircle className="animate-spin text-ink-3" />;
+  const editable = flags[0]?.editable ?? true;
+  return (
+    <div>
+      <p className="mb-4 rounded-xl border border-line px-4 py-3 text-[13px] text-ink-2">{t('releases.intro')}</p>
+
+      <Section icon={Users} title={t('releases.accounts')}>
+        {accounts.length === 0 ? (
+          <p className="text-ink-2">{t('billing.noAccounts')}</p>
+        ) : (
+          <ul className="grid gap-2">
+            {accounts.map((a) => (
+              <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line px-4 py-2.5">
+                <span className="text-[13px]">
+                  <span className="font-medium">{a.name}</span> <span className="text-ink-3">· {t(`plan.${a.plan}`)}</span>
+                </span>
+                <ChannelPicker value={a.releaseChannel} onChange={(c) => channel(a.id, c)} label={t('channel.of', { name: a.name })} />
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="mt-3 text-[12px] text-ink-3">{t('releases.channelHelp')}</p>
+      </Section>
+
+      <Section icon={Rocket} title={t('releases.features')}>
+        {!editable && <p className="mb-3 text-[13px] text-ink-2">{t('flags.providerExternal', { provider: flags[0]?.provider ?? '' })}</p>}
+        <ul className="grid gap-3">
+          {flags.map((f) => (
+            <li key={f.key} className="rounded-xl border border-line px-4 py-3">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="flex items-center gap-2 font-medium">
+                    {t(`flags.desc.${f.key}` as MessageKey)}
+                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${f.stage === 'canary' ? 'bg-warn-soft text-warn' : 'bg-ok-soft text-ok'}`}>{t(`stage.${f.stage}`)}</span>
+                  </p>
+                  <p className="code mt-0.5 text-[12px] text-ink-3">{f.key}</p>
+                </div>
+                {editable && (
+                  <button className="btn btn-ghost btn-sm" onClick={() => rollout(f.key, f.stage === 'ga' ? 'canary' : 'ga', 100)}>
+                    {f.stage === 'ga' ? <FlaskConical size={14} /> : <Rocket size={14} />} {t(f.stage === 'ga' ? 'rollout.toCanary' : 'rollout.promote')}
+                  </button>
+                )}
+              </div>
+              {f.stage === 'canary' && (
+                <div className="mt-3 flex flex-wrap items-center gap-2 text-[12px] text-ink-2">
+                  {t('rollout.percentLabel')}
+                  <div className="inline-flex rounded-lg border border-line-strong p-0.5" role="radiogroup" aria-label={t('rollout.percentOf', { key: f.key })}>
+                    {PERCENTS.map((p) => (
+                      <button
+                        key={p}
+                        role="radio"
+                        aria-checked={f.percent === p}
+                        disabled={!editable}
+                        onClick={() => f.percent !== p && rollout(f.key, 'canary', p)}
+                        className={`num rounded-md px-2.5 py-1 text-[12px] font-medium transition-colors ${f.percent === p ? 'bg-brand-soft text-brand-ink' : 'text-ink-3 hover:text-ink-2'}`}
+                      >
+                        {t('rollout.percent', { value: p })}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      </Section>
+    </div>
+  );
+}
+
+function ChannelPicker({ value, onChange, label }: { value: Channel; onChange: (c: Channel) => void; label: string }) {
+  const { t } = useT();
+  const tone: Record<Channel, string> = { stable: 'bg-ok-soft text-ok', default: 'bg-idle-soft text-ink', canary: 'bg-warn-soft text-warn' };
+  return (
+    <div className="inline-flex rounded-lg border border-line-strong p-0.5" role="radiogroup" aria-label={label}>
+      {CHANNELS.map((c) => (
+        <button
+          key={c}
+          role="radio"
+          aria-checked={value === c}
+          onClick={() => value !== c && onChange(c)}
+          className={`flex items-center gap-1 rounded-md px-2.5 py-1 text-[12px] font-medium transition-colors ${value === c ? tone[c] : 'text-ink-3 hover:text-ink-2'}`}
+        >
+          {c === 'stable' && <Shield size={12} />}
+          {c === 'canary' && <FlaskConical size={12} />}
+          {t(`channel.${c}`)}
+        </button>
+      ))}
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { bigserial, boolean, integer, jsonb, smallint, pgEnum, pgTable, text, ti
 export const customerStatus = pgEnum('customer_status', ['PENDING', 'ACTIVE', 'SUSPENDED', 'INACTIVE']);
 export const userRole = pgEnum('user_role', ['ADMIN', 'MODERATOR', 'VIEWER']);
 export const planEnum = pgEnum('plan', ['FREE', 'PRO', 'ENTERPRISE']);
+export const releaseChannel = pgEnum('release_channel', ['stable', 'default', 'canary']);
 
 export const customers = pgTable('customers', {
   id: uuid('id').primaryKey(),
@@ -31,6 +32,7 @@ export const users = pgTable('users', {
   trialPlan: planEnum('trial_plan'),
   trialEndsAt: timestamp('trial_ends_at', { withTimezone: true }),
   createdBy: uuid('created_by'),
+  releaseChannel: releaseChannel('release_channel').notNull().default('default'),
   passwordHash: text('password_hash').notNull(),
   active: boolean('active').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
@@ -82,4 +84,11 @@ export const payments = pgTable('payments', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
   approvedAt: timestamp('approved_at', { withTimezone: true }),
+});
+
+export const featureFlagRollouts = pgTable('feature_flag_rollouts', {
+  key: varchar('key', { length: 64 }).primaryKey(),
+  stage: varchar('stage', { length: 8 }).notNull(),
+  percent: smallint('percent').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });

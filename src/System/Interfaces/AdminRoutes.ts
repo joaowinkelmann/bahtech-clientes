@@ -27,7 +27,23 @@ export const adminRoutes = (c: Container) =>
         body: t.Object({ userId: t.Optional(t.Nullable(t.String({ maxLength: 64 }))), enabled: t.Nullable(t.Boolean()) }),
         detail: { tags: ['Console'], summary: 'Liga/desliga para um usuário ou global (enabled=null remove o override)' },
       },
-    );
+    )
+    .put(
+      '/flags/:key/rollout',
+      async ({ actor, params, body }) => {
+        if (!isFlagKey(params.key)) throw new DomainError('Feature flag desconhecida', 'key');
+        await c.flags.setRollout(actor!, params.key, body);
+        return c.flags.list(actor!);
+      },
+      {
+        body: t.Object({ stage: t.Union([t.Literal('ga'), t.Literal('canary')]), percent: t.Integer() }),
+        detail: { tags: ['Console'], summary: 'Estágio (canary/GA) e % de rollout; efeito imediato' },
+      },
+    )
+    .put('/accounts/:id/channel', ({ actor, params, body }) => c.users.setChannel(actor!, params.id, body.channel), {
+      body: t.Object({ channel: t.Union([t.Literal('stable'), t.Literal('default'), t.Literal('canary')]) }),
+      detail: { tags: ['Console'], summary: 'Canal de release da conta: stable fixa fora de qualquer canary, na hora' },
+    });
 
 /** /metrics no formato Prometheus, protegido por METRICS_TOKEN (scraper interno). */
 export const metricsRoute = (c: Container) =>

@@ -1,31 +1,161 @@
 {
   "$schema": "https://flagd.dev/schema/v0/flags.json",
   "$evaluators": {
-    "proOrAbove": { "in": [{ "var": "plan" }, ["PRO", "ENTERPRISE"]] }
+    "proOrAbove": {
+      "in": [
+        {
+          "var": "plan"
+        },
+        [
+          "PRO",
+          "ENTERPRISE"
+        ]
+      ]
+    },
+    "canaryChannel": {
+      "==": [
+        {
+          "var": "channel"
+        },
+        "canary"
+      ]
+    }
   },
   "flags": {
     "customers.export_csv": {
       "state": "ENABLED",
-      "variants": { "on": true, "off": false },
+      "variants": {
+        "on": true,
+        "off": false
+      },
       "defaultVariant": "off",
-      "targeting": { "if": [{ "and": [{ "$ref": "proOrAbove" }, { "in": [{ "var": "role" }, ["ADMIN"]] }] }, "on", "off"] }
+      "targeting": {
+        "if": [
+          {
+            "and": [
+              {
+                "$ref": "proOrAbove"
+              },
+              {
+                "in": [
+                  {
+                    "var": "role"
+                  },
+                  [
+                    "ADMIN"
+                  ]
+                ]
+              }
+            ]
+          },
+          "on",
+          "off"
+        ]
+      }
     },
     "customers.history": {
       "state": "ENABLED",
-      "variants": { "on": true, "off": false },
+      "variants": {
+        "on": true,
+        "off": false
+      },
       "defaultVariant": "on"
     },
     "mcp.access": {
       "state": "ENABLED",
-      "variants": { "on": true, "off": false },
+      "variants": {
+        "on": true,
+        "off": false
+      },
       "defaultVariant": "off",
-      "targeting": { "if": [{ "and": [{ "==": [{ "var": "plan" }, "ENTERPRISE"] }, { "!=": [{ "var": "role" }, "VIEWER"] }] }, "on", "off"] }
+      "targeting": {
+        "if": [
+          {
+            "and": [
+              {
+                "==": [
+                  {
+                    "var": "plan"
+                  },
+                  "ENTERPRISE"
+                ]
+              },
+              {
+                "!=": [
+                  {
+                    "var": "role"
+                  },
+                  "VIEWER"
+                ]
+              }
+            ]
+          },
+          "on",
+          "off"
+        ]
+      }
     },
     "ui.dark_mode": {
       "state": "ENABLED",
-      "variants": { "on": true, "off": false },
+      "variants": {
+        "on": true,
+        "off": false
+      },
       "defaultVariant": "off",
-      "targeting": { "if": [{ "$ref": "proOrAbove" }, "on", "off"] }
+      "targeting": {
+        "if": [
+          {
+            "$ref": "proOrAbove"
+          },
+          "on",
+          "off"
+        ]
+      }
+    },
+    "ui.compact_table": {
+      "state": "ENABLED",
+      "variants": {
+        "on": true,
+        "off": false
+      },
+      "defaultVariant": "off",
+      "targeting": {
+        "if": [
+          {
+            "$ref": "canaryChannel"
+          },
+          "on",
+          {
+            "==": [
+              {
+                "var": "channel"
+              },
+              "stable"
+            ]
+          },
+          "off",
+          {
+            "fractional": [
+              {
+                "cat": [
+                  {
+                    "var": "account"
+                  },
+                  "ui.compact_table"
+                ]
+              },
+              [
+                "on",
+                0
+              ],
+              [
+                "off",
+                100
+              ]
+            ]
+          }
+        ]
+      }
     }
   }
 }

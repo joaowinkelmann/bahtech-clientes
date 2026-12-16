@@ -5,6 +5,9 @@ import type { CustomerRepository } from '../../src/Customers/Domain/CustomerRepo
 import { DrizzleCustomerRepository } from '../../src/Customers/Infrastructure/DrizzleCustomerRepository';
 import { InMemoryCustomerRepository } from '../../src/Customers/Infrastructure/InMemoryCustomerRepository';
 import { Role } from '../../src/Identity/Domain/Role';
+import { FlagService } from '../../src/Flags/Application/FlagService';
+import { DrizzleFlagStore } from '../../src/Flags/Infrastructure/DrizzleFlagStore';
+import { startPostgresFlagBus } from '../../src/Flags/Infrastructure/PostgresFlagBus';
 import { BillingService } from '../../src/Billing/Application/BillingService';
 import { DrizzleBillingRepository } from '../../src/Billing/Infrastructure/DrizzleBillingRepository';
 import { FakePaymentGateway } from '../../src/Billing/Infrastructure/FakePaymentGateway';
@@ -116,5 +119,22 @@ d('Postgres', () => {
     expect((await billing.payments(root))[0]).toMatchObject({ status: 'approved', amountCents: 4990 });
     const { rows } = await db.pool.query("SELECT count(*)::int n FROM audit_log WHERE action = 'billing.upgraded'");
     expect(rows[0].n).toBeGreaterThanOrEqual(1);
+  });
+
+  it('rollout persistido e avisado às outras réplicas via LISTEN/NOTIFY', async () => {
+    await db.pool.query('TRUNCATE feature_flag_rollouts');
+    const audit = new DrizzleAuditLog(db.db);
+    const a = new FlagService(new DrizzleFlagStore(db.db), audit);
+    const b = new FlagService(new DrizzleFlagStore(db.db), audit);
+    const notify = (p: string) => db.pool.query('SELECT pg_notify($1, $2)', ['bahtech_flags', p]);
+    const stopA = await startPostgresFlagBus(url!, a, notify);
+    const stopB = await startPostgresFlagBus(url!, b, notify);
+    const got = new Promise<string | null>((res) => b.onChange((e) => e.remote && res(e.key)));
+    const root = { id: 'superadmin', name: 'root', role: Role.SuperAdmin };
+    await a.setRollout(root, 'ui.compact_table', { stage: 'canary', percent: 25 });
+    expect(await Promise.race([got, Bun.sleep(3000).then(() => 'timeout')])).toBe('ui.compact_table');
+    expect((await b.list(root)).find((f) => f.key === 'ui.compact_table')).toMatchObject({ stage: 'canary', percent: 25 });
+    await stopA();
+    await stopB();
   });
 });

@@ -71,6 +71,28 @@ Avaliação no provider do banco: **override do usuário** (cortesia ou trial, v
 
 Na tela: o plano aparece ao lado do papel, e o botão de tema aparece com cadeado no Free (ao clicar, explica que o recurso é do Pro). O tema escuro só troca os tokens de cor (`html[data-theme='dark']`), então todos os componentes funcionam nele sem código extra.
 
+## Releases canary por conta (dinâmico, sem deploy)
+
+Cada feature tem um **estágio** (`canary` ou `GA`) e cada conta tem um **canal** (`Estável`, `Padrão` ou `Canary`), tudo editável no console (aba **Releases**) e com efeito imediato:
+
+| Canal da conta | Recebe feature em canary? |
+|---|---|
+| **Canary** | sempre, primeiro |
+| **Padrão** | conforme o % de rollout (0, 10, 25, 50, 100). O sorteio é estável por conta (hash FNV-1a de conta + flag), então subir o % nunca tira quem já estava |
+| **Estável** | nunca. É o botão de "o cliente X não gostou ou achou bug, volta para o estável" |
+
+"Promover a GA" libera para todos, inclusive o estável. "Voltar para canary" desfaz a promoção: só as contas fixadas no estável perdem a feature. O canal vale para a conta inteira (o admin e os usuários que ele criou).
+
+Precedência completa: override do usuário > plano mínimo > kill switch global > estágio/canal/rollout > global ligado > padrão. No flagd, o mesmo vem do contexto (`channel`, `account`) com `$evaluators.canaryChannel` e `fractional`.
+
+**Instantâneo de verdade:**
+
+- As flags são avaliadas no servidor a cada requisição, e o JWT carrega só o id do usuário. Por isso a mudança vale na hora para a API e o MCP.
+- As telas abertas recebem um evento por **SSE** (`GET /api/events`) e reavaliam a sessão sem novo login. No teste com duas sessões abertas, a tela do cliente voltou ao estável em cerca de 0,6 s.
+- Com várias réplicas da API, a réplica que recebeu a mudança avisa as outras via **Postgres `LISTEN/NOTIFY`**, sem Redis. Com flagd, o evento `ConfigurationChanged` do OpenFeature faz o mesmo papel.
+
+Toda mudança fica no audit log: `flag.rollout_changed` e `user.channel_changed`. A feature de exemplo em canary é `ui.compact_table`, uma tabela mais densa.
+
 ## Cobrança: checkout transparente Mercado Pago e free trial
 
 O admin da conta faz upgrade na própria tela (botão **Fazer upgrade**, ou clicando no tema escuro bloqueado), pagando com **Pix** (QR Code + copia e cola, com acompanhamento automático) ou **cartão** pelo [Card Payment Brick](https://www.mercadopago.com.br/developers/en/docs/checkout-api-orders/payment-integration/websites/cards). Os dados do cartão ficam em iframes do Mercado Pago, o backend só recebe o token (fora do escopo PCI).

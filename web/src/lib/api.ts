@@ -26,7 +26,7 @@ export interface Customer {
 }
 
 export interface Session {
-  actor: { id: string; name: string; role: Role };
+  actor: { id: string; name: string; role: Role; account?: string; channel?: Channel };
   roleLabel: string;
   permissions: string[];
   flags: Record<string, boolean>;
@@ -34,6 +34,8 @@ export interface Session {
 }
 
 export type Plan = 'FREE' | 'PRO' | 'ENTERPRISE';
+export type Channel = 'stable' | 'default' | 'canary';
+export const CHANNELS: Channel[] = ['stable', 'default', 'canary'];
 export const PLANS: Plan[] = ['FREE', 'PRO', 'ENTERPRISE'];
 
 export interface AuditEntry {
@@ -88,7 +90,9 @@ export const api = {
   system: () => req<SystemOverview>('GET', '/api/admin/system'),
   flags: () => req<FlagInfo[]>('GET', '/api/admin/flags'),
   setFlag: (key: string, userId: string | null, enabled: boolean | null) => req<FlagInfo[]>('PUT', `/api/admin/flags/${key}`, { userId, enabled }),
-  users: () => req<{ id: string; username: string; name: string; role: Role; active: boolean; plan: Plan; trialPlan: Plan | null; trialEndsAt: string | null; createdBy: string | null }[]>('GET', '/api/users'),
+  users: () => req<{ id: string; username: string; name: string; role: Role; active: boolean; plan: Plan; trialPlan: Plan | null; trialEndsAt: string | null; createdBy: string | null; releaseChannel: Channel }[]>('GET', '/api/users'),
+  setRollout: (key: string, stage: 'ga' | 'canary', percent: number) => req<FlagInfo[]>('PUT', `/api/admin/flags/${key}/rollout`, { stage, percent }),
+  setChannel: (accountId: string, channel: Channel) => req('PUT', `/api/admin/accounts/${accountId}/channel`, { channel }),
   billing: () => req<BillingOverview>('GET', '/api/billing'),
   checkout: (body: CheckoutBody) => req<CheckoutResult>('POST', '/api/billing/checkout', body),
   payment: (id: string) => req<{ paymentId: string; status: PaymentStatus; statusDetail: string | null }>('GET', `/api/billing/payments/${id}`),
@@ -109,6 +113,8 @@ export interface FlagInfo {
   key: string;
   defaultEnabled: boolean;
   minPlan: Plan | null;
+  stage: 'ga' | 'canary';
+  percent: number;
   provider: string;
   editable: boolean;
   overrides: { userId: string | null; enabled: boolean }[];

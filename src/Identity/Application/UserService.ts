@@ -1,4 +1,5 @@
 import type { AuditLog } from '../../Audit/Domain/AuditEntry';
+import { isChannel, type ReleaseChannel } from '../../Flags/Domain/FeatureFlag';
 import { isPlan, Plan } from '../../Billing/Domain/Plan';
 import { authorize } from '../../Shared/Domain/Authorize';
 import { collect, ConflictError, DomainError, ForbiddenError, NotFoundError } from '../../Shared/Domain/DomainError';
@@ -18,7 +19,7 @@ export class UserService {
   constructor(
     private readonly users: UserRepository,
     private readonly audit: AuditLog,
-    private readonly opts: { reserved?: string[]; trialPolicy?: () => Promise<{ plan: Plan; endsAt: Date } | null> } = {},
+    private readonly opts: { reserved?: string[]; trialPolicy?: () => Promise<{ plan: Plan; endsAt: Date } | null>; onEntitlementChange?: () => void } = {},
   ) {}
 
   async list(actor: Actor): Promise<UserView[]> {
@@ -57,6 +58,7 @@ export class UserService {
       trialPlan: root ? (trial?.plan ?? null) : (creator?.trialPlan ?? null),
       trialEndsAt: root ? (trial?.endsAt ?? null) : (creator?.trialEndsAt ?? null),
       createdBy: root ? null : (creator?.createdBy ?? actor.id),
+      releaseChannel: root ? ('default' as const) : (creator?.releaseChannel ?? 'default'),
       passwordHash: await Bun.password.hash(v.password),
       active: true,
       createdAt: new Date(),
@@ -90,7 +92,27 @@ export class UserService {
       at: new Date(), actor, action: 'user.plan_changed', entityType: 'user', entityId: id,
       before: { plan: u.plan }, after: { plan }, changes: ['plan'], reason: null, via: 'web', ip: null,
     });
+    this.opts.onEntitlementChange?.();
     return { ...toUserView(u), plan };
+  }
+
+  /**
+   * Canal de release da conta inteira (o admin e os usuários que ele criou).
+   * "stable" tira a conta de qualquer canary na hora: as flags são avaliadas a cada requisição.
+   */
+  async setChannel(actor: Actor, accountId: string, channel: ReleaseChannel): Promise<UserView> {
+    authorize(actor, 'flags:manage');
+    if (!isChannel(channel)) throw new DomainError('Canal inválido', 'channel');
+    const all = await this.users.list();
+    const account = all.find((u) => u.id === accountId);
+    if (!account) throw new NotFoundError('Conta não encontrada');
+    for (const u of [account, ...all.filter((x) => x.createdBy === accountId)]) await this.users.save({ ...u, releaseChannel: channel });
+    await this.audit.record({
+      at: new Date(), actor, action: 'user.channel_changed', entityType: 'user', entityId: accountId,
+      before: { channel: account.releaseChannel }, after: { channel }, changes: ['releaseChannel'], reason: null, via: 'web', ip: null,
+    });
+    this.opts.onEntitlementChange?.();
+    return { ...toUserView(account), releaseChannel: channel };
   }
 
   private async log(actor: Actor, action: string, id: string, before: UserView | null, after: UserView | null) {

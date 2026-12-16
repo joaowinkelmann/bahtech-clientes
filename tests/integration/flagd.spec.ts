@@ -27,6 +27,13 @@ d('flagd (flags como código)', () => {
     expect([freeAdmin['ui.dark_mode'], freeAdmin['customers.export_csv'], freeAdmin['mcp.access']]).toEqual([false, false, false]);
   });
 
+  it('canary por canal da conta, também no flagd', async () => {
+    const base = { name: 'X', role: Role.Admin, plan: 'FREE' as const };
+    expect((await svc.evaluate({ ...base, id: 'c1', channel: 'canary' }))['ui.compact_table']).toBe(true);
+    expect((await svc.evaluate({ ...base, id: 'c2', channel: 'stable' }))['ui.compact_table']).toBe(false);
+    expect((await svc.evaluate({ ...base, id: 'c3' }))['ui.compact_table']).toBe(false);
+  });
+
   it('console fica somente leitura', async () => {
     expect(svc.editable).toBe(false);
     expect(svc.providerName).toBe('flagd');

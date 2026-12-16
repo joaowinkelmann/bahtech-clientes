@@ -1,3 +1,4 @@
+import { eventRoutes } from './Flags/Interfaces/EventRoutes';
 import { billingAdminRoutes, billingRoutes, mercadoPagoWebhook } from './Billing/Interfaces/BillingRoutes';
 import { cors } from '@elysia/cors';
 import { openapi } from '@elysia/openapi';
@@ -93,6 +94,7 @@ export function createApp(c: Container, opts: { webDist?: string } = {}) {
     .use(userRoutes(c))
     .use(adminRoutes(c))
     .use(metricsRoute(c))
+    .use(eventRoutes(c))
     .use(billingRoutes(c))
     .use(billingAdminRoutes(c))
     .use(mercadoPagoWebhook(c))

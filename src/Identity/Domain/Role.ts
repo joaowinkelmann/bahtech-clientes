@@ -29,6 +29,10 @@ export interface Actor {
   role: Role;
   /** Plano da conta (gating de features). Ausente = Free. */
   plan?: import('../../Billing/Domain/Plan').Plan;
+  /** Conta à qual o usuário pertence (o admin que o criou, ou ele mesmo). Base do sorteio de rollout. */
+  account?: string;
+  /** Canal de release da conta. Ausente = padrão. */
+  channel?: import('../../Flags/Domain/FeatureFlag').ReleaseChannel;
 }
 
 const VIEWER: Permission[] = ['customers:read'];
