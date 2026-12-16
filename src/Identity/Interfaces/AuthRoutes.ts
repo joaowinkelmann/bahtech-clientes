@@ -40,7 +40,7 @@ export const authRoutes = (c: Container, ipLimiter = new IpLimiter(Number(proces
           path: '/',
           maxAge: c.config.jwtTtlMinutes * 60,
         });
-        return { actor, roleLabel: ROLE_LABEL[actor.role], permissions: permissionsOf(actor.role), token: body.issueToken ? token : undefined };
+        return { actor, roleLabel: ROLE_LABEL[actor.role], permissions: permissionsOf(actor.role), flags: await c.flags.evaluate(actor), token: body.issueToken ? token : undefined };
       },
       {
         body: t.Object({
@@ -55,10 +55,10 @@ export const authRoutes = (c: Container, ipLimiter = new IpLimiter(Number(proces
       cookie[SESSION_COOKIE].remove();
       return { ok: true };
     }, { detail: { tags: ['Auth'] } })
-    .get('/me', ({ actor, set }) => {
+    .get('/me', async ({ actor, set }) => {
       if (!actor) {
         set.status = 401;
         return { error: 'Não autenticado' };
       }
-      return { actor, roleLabel: ROLE_LABEL[actor.role], permissions: permissionsOf(actor.role) };
+      return { actor, roleLabel: ROLE_LABEL[actor.role], permissions: permissionsOf(actor.role), flags: await c.flags.evaluate(actor) };
     }, { detail: { tags: ['Auth'] } });

@@ -9,6 +9,7 @@ import { authRoutes } from './Identity/Interfaces/AuthRoutes';
 import { userRoutes } from './Identity/Interfaces/UserRoutes';
 import { mcpRoutes } from './Mcp/Interfaces/McpRoutes';
 import { toHttpError } from './Shared/Interfaces/Http';
+import { adminRoutes, metricsRoute } from './System/Interfaces/AdminRoutes';
 import { systemRoutes } from './System/Interfaces/SystemRoutes';
 
 const CSP = [
@@ -43,6 +44,14 @@ export function createApp(c: Container, opts: { webDist?: string } = {}) {
       console.error(error);
       set.status = 500;
       return { error: 'Erro interno' };
+    })
+    .onRequest(({ store }) => {
+      (store as Record<string, number>).t0 = performance.now();
+    })
+    .onAfterResponse({ as: 'global' }, ({ request, route, set, store }) => {
+      const t0 = (store as Record<string, number>).t0;
+      if (!route?.startsWith('/api') && route !== '/mcp') return;
+      c.metrics.record(`${request.method} ${route}`, Number(set.status ?? 200), t0 ? performance.now() - t0 : 0);
     })
     .onAfterHandle({ as: 'global' }, ({ set }) => {
       const h = set.headers as Record<string, string>;
@@ -79,6 +88,8 @@ export function createApp(c: Container, opts: { webDist?: string } = {}) {
     .use(authRoutes(c))
     .use(customerRoutes(c))
     .use(userRoutes(c))
+    .use(adminRoutes(c))
+    .use(metricsRoute(c))
     .use(mcpRoutes(c));
 
   if (existsSync(webDist)) {

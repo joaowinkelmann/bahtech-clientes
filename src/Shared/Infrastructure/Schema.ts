@@ -48,3 +48,10 @@ export const auditLog = pgTable('audit_log', {
   via: varchar('via', { length: 8 }).notNull(),
   ip: text('ip'),
 });
+
+export const featureFlagOverrides = pgTable('feature_flag_overrides', {
+  key: varchar('key', { length: 64 }).notNull(),
+  userId: varchar('user_id', { length: 64 }),
+  enabled: boolean('enabled').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});

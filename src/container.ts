@@ -10,6 +10,13 @@ import { AuthService } from './Identity/Application/AuthService';
 import { UserService } from './Identity/Application/UserService';
 import { DrizzleUserRepository } from './Identity/Infrastructure/DrizzleUserRepository';
 import { InMemoryUserRepository } from './Identity/Infrastructure/InMemoryUserRepository';
+import { FlagService } from './Flags/Application/FlagService';
+import { DrizzleFlagStore } from './Flags/Infrastructure/DrizzleFlagStore';
+import { InMemoryFlagStore } from './Flags/Infrastructure/InMemoryFlagStore';
+import { RequestMetrics } from './System/Application/RequestMetrics';
+import { SystemService } from './System/Application/SystemService';
+import { CgroupProbe } from './System/Infrastructure/CgroupProbe';
+import { PostgresProbe } from './System/Infrastructure/PostgresProbe';
 import type { Config } from './Shared/Infrastructure/Config';
 import { createDb } from './Shared/Infrastructure/Database';
 
@@ -20,12 +27,18 @@ export interface Container {
   auth: AuthService;
   audit: AuditLog;
   cep: CepLookup;
+  flags: FlagService;
+  system: SystemService;
+  metrics: RequestMetrics;
   ping: () => Promise<boolean>;
   close: () => Promise<void>;
 }
 
 /** Composition root: liga portas a adaptadores conforme PERSISTENCE. */
 export async function buildContainer(config: Config, overrides: { cep?: CepLookup } = {}): Promise<Container> {
+  const metrics = new RequestMetrics();
+  const cgroup = new CgroupProbe();
+  const info = { ...config.version, persistence: config.persistence };
   const cep = new CachedCepLookup(overrides.cep ?? new ViaCepLookup(config.cepProviderUrl));
   if (config.persistence === 'memory') {
     const audit = new InMemoryAuditLog();
@@ -37,6 +50,9 @@ export async function buildContainer(config: Config, overrides: { cep?: CepLooku
       cep,
       auth,
       customers: new CustomerService(new InMemoryCustomerRepository(), audit),
+      flags: new FlagService(new InMemoryFlagStore(), audit),
+      metrics,
+      system: new SystemService({ container: () => cgroup.sample(), databases: async () => [] }, metrics, info),
       users: new UserService(userRepo, audit, { reserved: [config.superAdmin.username] }),
       ping: async () => true,
       close: async () => {},
@@ -46,14 +62,21 @@ export async function buildContainer(config: Config, overrides: { cep?: CepLooku
   const audit = new DrizzleAuditLog(db);
   const userRepo = new DrizzleUserRepository(db);
   const auth = await AuthService.create(userRepo, audit, { superAdmin: config.superAdmin });
+  const pg = new PostgresProbe(config.databaseUrl, config.replicaUrls);
   return {
     config,
+    flags: new FlagService(new DrizzleFlagStore(db), audit),
+    metrics,
+    system: new SystemService({ container: () => cgroup.sample(), databases: () => pg.status() }, metrics, info),
     audit,
     cep,
     auth,
     customers: new CustomerService(new DrizzleCustomerRepository(db), audit),
     users: new UserService(userRepo, audit, { reserved: [config.superAdmin.username] }),
     ping: async () => (await pool.query('SELECT 1')).rowCount === 1,
-    close: () => pool.end(),
+    close: async () => {
+      await pg.close();
+      await pool.end();
+    },
   };
 }

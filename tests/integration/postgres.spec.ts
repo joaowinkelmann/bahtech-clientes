@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test';
-import { Pool } from 'pg';
 import { DrizzleAuditLog } from '../../src/Audit/Infrastructure/DrizzleAuditLog';
 import { Customer } from '../../src/Customers/Domain/Customer';
 import type { CustomerRepository } from '../../src/Customers/Domain/CustomerRepository';

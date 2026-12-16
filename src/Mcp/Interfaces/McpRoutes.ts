@@ -14,6 +14,10 @@ export const mcpRoutes = (c: Container) =>
         set.headers['WWW-Authenticate'] = 'Bearer';
         return { error: 'MCP exige Authorization: Bearer <token>' };
       }
+      if (!(await c.flags.isEnabled(actor, 'mcp.access'))) {
+        set.status = 403;
+        return { error: 'MCP não habilitado para este usuário' };
+      }
       const server = createMcpServer(c, actor);
       const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
       await server.connect(transport);

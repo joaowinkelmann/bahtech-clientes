@@ -18,7 +18,8 @@ export type Permission =
   | 'customers:anonymize'
   | 'audit:read'
   | 'users:manage'
-  | 'system:read';
+  | 'system:read'
+  | 'flags:manage';
 
 /** Quem age: usuário logado na web, token de API ou cliente MCP. */
 export interface Actor {
@@ -37,7 +38,7 @@ const MODERATOR: Permission[] = [
   'customers:suspend',
 ];
 const ADMIN: Permission[] = [...MODERATOR, 'customers:inactivate', 'customers:reactivate', 'audit:read', 'users:manage'];
-const SUPERADMIN: Permission[] = [...ADMIN, 'customers:anonymize', 'system:read'];
+const SUPERADMIN: Permission[] = [...ADMIN, 'customers:anonymize', 'system:read', 'flags:manage'];
 
 export const ROLE_PERMISSIONS: Record<Role, ReadonlySet<Permission>> = {
   [Role.Viewer]: new Set(VIEWER),
