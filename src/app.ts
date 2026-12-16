@@ -1,3 +1,4 @@
+import { billingAdminRoutes, billingRoutes, mercadoPagoWebhook } from './Billing/Interfaces/BillingRoutes';
 import { cors } from '@elysia/cors';
 import { openapi } from '@elysia/openapi';
 import { Elysia } from 'elysia';
@@ -14,11 +15,13 @@ import { systemRoutes } from './System/Interfaces/SystemRoutes';
 
 const CSP = [
   "default-src 'self'",
-  "script-src 'self'",
+  // Mercado Pago: SDK do Card Payment Brick e iframes seguros dos campos do cartão (PCI).
+  "script-src 'self' https://sdk.mercadopago.com https://http2.mlstatic.com",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data:",
+  "img-src 'self' data: https://*.mlstatic.com https://*.mercadopago.com",
   "font-src 'self'",
-  "connect-src 'self'",
+  "connect-src 'self' https://api.mercadopago.com https://*.mercadopago.com https://*.mercadolibre.com https://*.mlstatic.com",
+  "frame-src https://*.mercadopago.com https://*.mercadolibre.com https://*.mlstatic.com",
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -90,6 +93,9 @@ export function createApp(c: Container, opts: { webDist?: string } = {}) {
     .use(userRoutes(c))
     .use(adminRoutes(c))
     .use(metricsRoute(c))
+    .use(billingRoutes(c))
+    .use(billingAdminRoutes(c))
+    .use(mercadoPagoWebhook(c))
     .use(mcpRoutes(c));
 
   if (existsSync(webDist)) {

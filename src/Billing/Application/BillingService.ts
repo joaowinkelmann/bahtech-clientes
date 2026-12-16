@@ -128,9 +128,14 @@ export class BillingService {
   }
 
   /** Polling da tela enquanto o Pix não é pago. Reconsulta o provedor: não confia no cliente. */
-  async paymentStatus(actor: Actor, paymentId: string) {
+  async findOwnPayment(actor: Actor, paymentId: string): Promise<Payment> {
     const p = await this.repo.findPayment(paymentId);
     if (!p || (p.accountId !== actor.id && actor.role !== Role.SuperAdmin)) throw new NotFoundError('Pagamento não encontrado');
+    return p;
+  }
+
+  async paymentStatus(actor: Actor, paymentId: string) {
+    const p = await this.findOwnPayment(actor, paymentId);
     if (p.status === 'pending') await this.handleNotification(p.providerOrderId);
     const fresh = (await this.repo.findPayment(paymentId))!;
     return { paymentId, status: fresh.status, statusDetail: fresh.statusDetail };

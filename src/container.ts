@@ -18,6 +18,13 @@ import { RequestMetrics } from './System/Application/RequestMetrics';
 import { SystemService } from './System/Application/SystemService';
 import { CgroupProbe } from './System/Infrastructure/CgroupProbe';
 import { PostgresProbe } from './System/Infrastructure/PostgresProbe';
+import { BillingService } from './Billing/Application/BillingService';
+import type { PaymentGateway } from './Billing/Domain/Billing';
+import { DisabledPaymentGateway } from './Billing/Infrastructure/DisabledPaymentGateway';
+import { DrizzleBillingRepository } from './Billing/Infrastructure/DrizzleBillingRepository';
+import { FakePaymentGateway } from './Billing/Infrastructure/FakePaymentGateway';
+import { InMemoryBillingRepository } from './Billing/Infrastructure/InMemoryBillingRepository';
+import { MercadoPagoGateway } from './Billing/Infrastructure/MercadoPagoGateway';
 import type { Config } from './Shared/Infrastructure/Config';
 import { createDb } from './Shared/Infrastructure/Database';
 
@@ -29,6 +36,8 @@ export interface Container {
   audit: AuditLog;
   cep: CepLookup;
   flags: FlagService;
+  billing: BillingService;
+  gateway: PaymentGateway;
   system: SystemService;
   metrics: RequestMetrics;
   ping: () => Promise<boolean>;
@@ -45,12 +54,20 @@ export async function buildContainer(config: Config, overrides: { cep?: CepLooku
       : undefined;
   const cgroup = new CgroupProbe();
   const info = { ...config.version, persistence: config.persistence };
+  const p = config.payments;
+  const gateway: PaymentGateway =
+    p.provider === 'mercadopago' ? new MercadoPagoGateway(p.accessToken, p.publicKey)
+    : p.provider === 'fake' ? new FakePaymentGateway()
+    : new DisabledPaymentGateway();
   const cep = new CachedCepLookup(overrides.cep ?? new ViaCepLookup(config.cepProviderUrl));
   if (config.persistence === 'memory') {
     const audit = new InMemoryAuditLog();
     const userRepo = new InMemoryUserRepository();
     const auth = await AuthService.create(userRepo, audit, { superAdmin: config.superAdmin });
+    const billing = new BillingService(new InMemoryBillingRepository(), userRepo, gateway, audit);
     return {
+      billing,
+      gateway,
       config,
       audit,
       cep,
@@ -59,7 +76,7 @@ export async function buildContainer(config: Config, overrides: { cep?: CepLooku
       flags: new FlagService(new InMemoryFlagStore(), audit, flagProvider()),
       metrics,
       system: new SystemService({ container: () => cgroup.sample(), databases: async () => [] }, metrics, info),
-      users: new UserService(userRepo, audit, { reserved: [config.superAdmin.username] }),
+      users: new UserService(userRepo, audit, { reserved: [config.superAdmin.username], trialPolicy: () => billing.signupTrial() }),
       ping: async () => true,
       close: async () => {},
     };
@@ -69,7 +86,10 @@ export async function buildContainer(config: Config, overrides: { cep?: CepLooku
   const userRepo = new DrizzleUserRepository(db);
   const auth = await AuthService.create(userRepo, audit, { superAdmin: config.superAdmin });
   const pg = new PostgresProbe(config.databaseUrl, config.replicaUrls);
+  const billing = new BillingService(new DrizzleBillingRepository(db), userRepo, gateway, audit);
   return {
+    billing,
+    gateway,
     config,
     flags: new FlagService(new DrizzleFlagStore(db), audit, flagProvider()),
     metrics,
@@ -78,7 +98,7 @@ export async function buildContainer(config: Config, overrides: { cep?: CepLooku
     cep,
     auth,
     customers: new CustomerService(new DrizzleCustomerRepository(db), audit),
-    users: new UserService(userRepo, audit, { reserved: [config.superAdmin.username] }),
+    users: new UserService(userRepo, audit, { reserved: [config.superAdmin.username], trialPolicy: () => billing.signupTrial() }),
     ping: async () => (await pool.query('SELECT 1')).rowCount === 1,
     close: async () => {
       await pg.close();

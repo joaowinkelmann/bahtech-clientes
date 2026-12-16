@@ -48,8 +48,15 @@ if (import.meta.main) {
     await c.customers.changeStatus(root, ids[4], 'inactivate', 'Encerrou o contrato', { via: 'system' });
     console.log(`seed: ${ids.length} clientes de demonstração`);
   }
-  for (const [username, name, role] of [['admin.demo', 'Admin Demo', Role.Admin], ['moderador.demo', 'Moderador Demo', Role.Moderator], ['leitor.demo', 'Leitor Demo', Role.Viewer]] as const) {
-    await c.users.create(root, { username, name, role, password: process.env.DEMO_PASSWORD ?? 'demo-senha-123' }).catch(() => {});
+  // admin.demo é a "conta"; moderador e leitor pertencem a ela e herdam plano/trial.
+  const password = process.env.DEMO_PASSWORD ?? 'demo-senha-123';
+  await c.users.create(root, { username: 'admin.demo', name: 'Admin Demo', role: Role.Admin, password }).catch(() => {});
+  const account = (await c.users.list(root)).find((u) => u.username === 'admin.demo');
+  if (account) {
+    const owner = { id: account.id, name: account.name, role: Role.Admin };
+    for (const [username, name, role] of [['moderador.demo', 'Moderador Demo', Role.Moderator], ['leitor.demo', 'Leitor Demo', Role.Viewer]] as const) {
+      await c.users.create(owner, { username, name, role, password }).catch(() => {});
+    }
   }
   await c.close();
 }
