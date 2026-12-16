@@ -73,7 +73,7 @@ function Login({ onLogin }: { onLogin: (s: Session) => void }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   return (
-    <main className="grid min-h-dvh place-items-center px-4">
+    <main className="grid min-h-[calc(100dvh-56px)] place-items-center px-4">
       <form
         className="w-full max-w-[360px]"
         onSubmit={async (e) => {
@@ -181,7 +181,7 @@ function Backoffice({ session, onLogout }: { session: Session; onLogout: () => v
   const pages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1;
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-[1240px] flex-col px-4 pb-24 sm:px-6">
+    <div className="mx-auto flex min-h-[calc(100dvh-56px)] max-w-[1240px] flex-col px-4 pb-6 sm:px-6">
       <header className="flex items-center justify-between gap-3 py-4">
         <div className="flex items-center gap-2.5">
           <img src="/icon.svg" alt="" className="size-7" />
@@ -305,8 +305,8 @@ function Backoffice({ session, onLogout }: { session: Session; onLogout: () => v
                     </td>
                     <td className="num px-4 py-3 whitespace-nowrap">{c.cpf}</td>
                     <td className="num px-4 py-3 whitespace-nowrap">{c.phone}</td>
-                    <td className="max-w-[340px] px-4 py-3 text-ink-2">{c.fullAddress}</td>
-                    <td className="px-4 py-3">
+                    <td className="min-w-[240px] px-4 py-3 text-ink-2">{c.fullAddress}</td>
+                    <td className="w-px px-4 py-3">
                       <RowActions c={c} can={can} onEdit={() => { setEditing(c); setFormOpen(true); }} onAction={(a) => setPending({ c, action: a })} onHistory={() => setHistoryOf(c)} />
                     </td>
                   </tr>
@@ -365,17 +365,18 @@ function Backoffice({ session, onLogout }: { session: Session; onLogout: () => v
 
 function RowActions(props: { c: Customer; can: (p: string) => boolean; onEdit: () => void; onAction: (a: Action) => void; onHistory: () => void }) {
   const { c, can } = props;
+  // Inativar fica sempre por último (é a ação destrutiva da linha).
   const actions = AVAILABLE[c.status].filter((a) => can(ACTION_COPY[a].perm));
   return (
-    <div className="flex flex-wrap justify-end gap-1.5 md:flex-nowrap">
+    <div className="flex flex-wrap gap-1.5 md:flex-nowrap md:justify-end">
       {can('customers:update') && c.status !== 'INACTIVE' && (
         <button className="btn btn-ghost btn-sm" onClick={props.onEdit}><Pencil size={14} /> Editar</button>
       )}
       {actions.map((a) => {
         const Icon = ACTION_COPY[a].icon;
         return (
-          <button key={a} className={`btn btn-sm ${a === 'inactivate' || a === 'suspend' ? 'btn-danger' : 'btn-ghost'}`} onClick={() => props.onAction(a)}>
-            <Icon size={14} /> {ACTION_COPY[a].label}
+          <button key={a} className={`btn btn-sm ${a === 'inactivate' ? 'btn-danger' : 'btn-ghost'}`} onClick={() => props.onAction(a)}>
+            <Icon size={14} className="hidden lg:block" /> {ACTION_COPY[a].label}
           </button>
         );
       })}
@@ -503,13 +504,13 @@ function VersionBadge() {
   }, []);
   const mismatch = v && v.version !== __APP_VERSION__;
   return (
-    <div
-      className="num fixed bottom-3 left-3 z-40 rounded-lg border border-line bg-surface/90 px-2.5 py-1 text-[11.5px] text-ink-3 backdrop-blur"
+    <footer
+      className="code mx-auto w-full max-w-[1240px] px-4 pt-6 pb-5 text-[11.5px] text-ink-3 sm:px-6"
       title={v ? `API ${v.version} · commit ${v.commit} · build ${new Date(v.builtAt).toLocaleString('pt-BR')}` : undefined}
     >
       v{__APP_VERSION__}
       {v && <> · {v.commit} · {v.environment === 'production' ? 'prod' : v.environment}</>}
       {mismatch && <span className="ml-1 text-warn">· nova versão, recarregue</span>}
-    </div>
+    </footer>
   );
 }

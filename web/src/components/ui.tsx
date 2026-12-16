@@ -72,19 +72,22 @@ export function Dialog(props: {
 }
 
 export function Field(props: { label: string; error?: string; hint?: ReactNode; children: ReactNode; className?: string; optional?: boolean }) {
+  // Dica e erro ficam fora do <label> para não poluir o nome acessível do campo.
   return (
-    <label className={`field ${props.className ?? ''}`}>
-      <span className="label">
-        {props.label}
-        {props.optional && <span className="font-normal text-ink-3"> (opcional)</span>}
-      </span>
-      {props.children}
+    <div className={`field ${props.className ?? ''}`}>
+      <label className="field">
+        <span className="label">
+          {props.label}
+          {props.optional && <span className="font-normal text-ink-3"> (opcional)</span>}
+        </span>
+        {props.children}
+      </label>
       {props.error ? (
         <span className="text-[12.5px] text-danger" role="alert">{props.error}</span>
       ) : (
-        props.hint && <span className="text-[12.5px] text-ink-3">{props.hint}</span>
+        props.hint && <span className="text-[12.5px] text-ink-3" aria-live="polite">{props.hint}</span>
       )}
-    </label>
+    </div>
   );
 }
 
