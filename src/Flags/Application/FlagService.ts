@@ -90,7 +90,7 @@ export class FlagService {
     this.emit(key);
   }
 
-  /** Estágio da feature (canary/GA) e % de rollout no canal padrão. Efeito imediato. */
+  /** Anel da feature (canary/padrão/estável) e % de rollout no anel seguinte. Efeito imediato. */
   async setRollout(actor: Actor, key: FlagKey, r: Rollout) {
     authorize(actor, 'flags:manage');
     if (!isFlagKey(key)) throw new DomainError('Feature flag desconhecida', 'key');

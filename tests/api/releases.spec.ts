@@ -27,17 +27,17 @@ describe('Canais de release (API)', () => {
     expect((await api.call('GET', '/api/auth/me', { token: admin })).json.actor.channel).toBe('stable');
   });
 
-  it('rollout e promoção a GA pelo console; estável só recebe no GA', async () => {
+  it('rollout e promoção pelo console; a conta fixada no estável só recebe quando a feature chega ao estável', async () => {
     const r = await api.call('PUT', '/api/admin/flags/ui.compact_table/rollout', { token: root, body: { stage: 'canary', percent: 100 } });
     expect(r.json.find((f: { key: string }) => f.key === 'ui.compact_table')).toMatchObject({ stage: 'canary', percent: 100 });
     expect(await flag(admin)).toBe(false);
-    await api.call('PUT', '/api/admin/flags/ui.compact_table/rollout', { token: root, body: { stage: 'ga', percent: 100 } });
+    await api.call('PUT', '/api/admin/flags/ui.compact_table/rollout', { token: root, body: { stage: 'stable', percent: 0 } });
     expect(await flag(admin)).toBe(true);
   });
 
   it('só o superadmin muda canal e rollout', async () => {
     expect((await api.call('PUT', `/api/admin/accounts/${accountId}/channel`, { token: admin, body: { channel: 'canary' } })).status).toBe(403);
-    expect((await api.call('PUT', '/api/admin/flags/ui.compact_table/rollout', { token: admin, body: { stage: 'ga', percent: 0 } })).status).toBe(403);
+    expect((await api.call('PUT', '/api/admin/flags/ui.compact_table/rollout', { token: admin, body: { stage: 'stable', percent: 0 } })).status).toBe(403);
   });
 
   it('SSE: a tela aberta é avisada da mudança', async () => {

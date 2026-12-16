@@ -30,12 +30,18 @@ describe('Rollout gradual', () => {
     expect(inRollout('conta-7', CANARY, 30)).toBe(inRollout('conta-7', CANARY, 30));
   });
 
-  it('estágio x canal', () => {
-    expect(stageAllows({ stage: 'ga', percent: 0 }, 'stable', 'x', CANARY)).toBe(true);
-    expect(stageAllows({ stage: 'canary', percent: 100 }, 'stable', 'x', CANARY)).toBe(false);
+  it('anéis: a feature chega aos canais do estágio dela para trás; o % libera o próximo anel', () => {
+    // canary: só o canal canary; o % vale para o canal padrão; o estável nunca
     expect(stageAllows({ stage: 'canary', percent: 0 }, 'canary', 'x', CANARY)).toBe(true);
     expect(stageAllows({ stage: 'canary', percent: 0 }, 'default', 'x', CANARY)).toBe(false);
     expect(stageAllows({ stage: 'canary', percent: 100 }, 'default', 'x', CANARY)).toBe(true);
+    expect(stageAllows({ stage: 'canary', percent: 100 }, 'stable', 'x', CANARY)).toBe(false);
+    // padrão: canary e padrão; o % vale para o estável
+    expect(stageAllows({ stage: 'default', percent: 0 }, 'default', 'x', CANARY)).toBe(true);
+    expect(stageAllows({ stage: 'default', percent: 0 }, 'stable', 'x', CANARY)).toBe(false);
+    expect(stageAllows({ stage: 'default', percent: 100 }, 'stable', 'x', CANARY)).toBe(true);
+    // estável: todos
+    expect(stageAllows({ stage: 'stable', percent: 0 }, 'stable', 'x', CANARY)).toBe(true);
   });
 });
 
@@ -52,8 +58,11 @@ describe('Feature canary', () => {
     expect(await svc.isEnabled(acc('c', 'stable'), CANARY)).toBe(false);
   });
 
-  it('promover para GA libera para todos, inclusive o estável', async () => {
-    await svc.setRollout(root, CANARY, { stage: 'ga', percent: 100 });
+  it('promover para padrão libera o canal padrão; promover para estável libera todos', async () => {
+    await svc.setRollout(root, CANARY, { stage: 'default', percent: 0 });
+    expect(await svc.isEnabled(acc('b'), CANARY)).toBe(true);
+    expect(await svc.isEnabled(acc('c', 'stable'), CANARY)).toBe(false);
+    await svc.setRollout(root, CANARY, { stage: 'stable', percent: 0 });
     expect(await svc.isEnabled(acc('c', 'stable'), CANARY)).toBe(true);
   });
 
@@ -80,9 +89,9 @@ describe('Feature canary', () => {
   it('valida, restringe ao superadmin, audita e avisa quem está ouvindo', async () => {
     const seen: string[] = [];
     svc.onChange((e) => seen.push(e.key ?? '*'));
-    await expect(svc.setRollout(acc('a'), CANARY, { stage: 'ga', percent: 100 })).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(svc.setRollout(acc('a'), CANARY, { stage: 'stable', percent: 100 })).rejects.toBeInstanceOf(ForbiddenError);
     await expect(svc.setRollout(root, CANARY, { stage: 'canary', percent: 101 })).rejects.toBeInstanceOf(DomainError);
-    await expect(svc.setRollout(root, CANARY, { stage: 'beta' as never, percent: 10 })).rejects.toBeInstanceOf(DomainError);
+    await expect(svc.setRollout(root, CANARY, { stage: 'ga' as never, percent: 10 })).rejects.toBeInstanceOf(DomainError);
     await svc.setRollout(root, CANARY, { stage: 'canary', percent: 25 });
     await svc.set(root, CANARY, null, false);
     expect(seen).toEqual([CANARY, CANARY]);

@@ -11,16 +11,22 @@ interface FlagDef {
   stage: Stage;
 }
 
-export type Stage = 'ga' | 'canary';
-export const STAGES: Stage[] = ['ga', 'canary'];
-/** Canal de release da conta. "stable" fixa a conta fora de qualquer canary (volta instantânea). */
-export type ReleaseChannel = 'stable' | 'default' | 'canary';
+/**
+ * Anéis de release, do mais novo ao mais estável. A conta escolhe um canal (o mesmo vocabulário)
+ * e a feature avança de anel em anel: canary -> padrão -> estável.
+ */
+export type ReleaseChannel = 'canary' | 'default' | 'stable';
 export const CHANNELS: ReleaseChannel[] = ['stable', 'default', 'canary'];
+export type Stage = ReleaseChannel;
+export const STAGES: Stage[] = ['canary', 'default', 'stable'];
+const RING: Record<ReleaseChannel, number> = { canary: 0, default: 1, stable: 2 };
+export const nextStage = (s: Stage): Stage | null => STAGES[RING[s] + 1] ?? null;
+export const previousStage = (s: Stage): Stage | null => STAGES[RING[s] - 1] ?? null;
 export const isChannel = (c: unknown): c is ReleaseChannel => typeof c === 'string' && (CHANNELS as string[]).includes(c);
 
 export interface Rollout {
   stage: Stage;
-  /** % das contas do canal padrão que recebem a feature canary. */
+  /** % das contas do próximo anel que já recebem a feature (rollout gradual). */
   percent: number;
 }
 export interface FlagRollout extends Rollout {
@@ -40,11 +46,12 @@ function bucket(accountId: string, key: string): number {
 /** A conta está dentro do rollout? Subir o percentual nunca tira quem já estava. */
 export const inRollout = (accountId: string, key: string, percent: number) => bucket(accountId, key) < percent;
 
+/** O canal recebe a feature se estiver no anel dela ou antes; o anel seguinte, conforme o %. */
 export function stageAllows(r: Rollout, channel: ReleaseChannel, accountId: string, key: string): boolean {
-  if (r.stage === 'ga') return true;
-  if (channel === 'canary') return true;
-  if (channel === 'stable') return false;
-  return inRollout(accountId, key, r.percent);
+  const gap = RING[channel] - RING[r.stage];
+  if (gap <= 0) return true;
+  if (gap === 1) return inRollout(accountId, key, r.percent);
+  return false;
 }
 
 export function validateRollout(r: Rollout): Rollout {
@@ -54,10 +61,10 @@ export function validateRollout(r: Rollout): Rollout {
 }
 
 export const FLAGS = {
-  'customers.export_csv': { defaultEnabled: true, minPlan: 'PRO', stage: 'ga', description: 'Exportar a carteira em CSV' },
-  'customers.history': { defaultEnabled: true, minPlan: null, stage: 'ga', description: 'Linha do tempo de auditoria na tela' },
-  'mcp.access': { defaultEnabled: true, minPlan: 'ENTERPRISE', stage: 'ga', description: 'Acesso ao servidor MCP' },
-  'ui.dark_mode': { defaultEnabled: true, minPlan: 'PRO', stage: 'ga', description: 'Tema escuro' },
+  'customers.export_csv': { defaultEnabled: true, minPlan: 'PRO', stage: 'stable', description: 'Exportar a carteira em CSV' },
+  'customers.history': { defaultEnabled: true, minPlan: null, stage: 'stable', description: 'Linha do tempo de auditoria na tela' },
+  'mcp.access': { defaultEnabled: true, minPlan: 'ENTERPRISE', stage: 'stable', description: 'Acesso ao servidor MCP' },
+  'ui.dark_mode': { defaultEnabled: true, minPlan: 'PRO', stage: 'stable', description: 'Tema escuro' },
   'ui.compact_table': { defaultEnabled: true, minPlan: null, stage: 'canary', description: 'Nova tabela compacta (canary)' },
 } as const satisfies Record<string, FlagDef>;
 

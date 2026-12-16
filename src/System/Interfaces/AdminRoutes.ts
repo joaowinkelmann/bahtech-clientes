@@ -36,8 +36,8 @@ export const adminRoutes = (c: Container) =>
         return c.flags.list(actor!);
       },
       {
-        body: t.Object({ stage: t.Union([t.Literal('ga'), t.Literal('canary')]), percent: t.Integer() }),
-        detail: { tags: ['Console'], summary: 'Estágio (canary/GA) e % de rollout; efeito imediato' },
+        body: t.Object({ stage: t.Union([t.Literal('canary'), t.Literal('default'), t.Literal('stable')]), percent: t.Integer() }),
+        detail: { tags: ['Console'], summary: 'Anel da feature (canary, padrão, estável) e % no anel seguinte; efeito imediato' },
       },
     )
     .put('/accounts/:id/channel', ({ actor, params, body }) => c.users.setChannel(actor!, params.id, body.channel), {

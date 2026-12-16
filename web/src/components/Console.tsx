@@ -1,4 +1,4 @@
-import { Activity, Cpu, Database, FlaskConical, Gift, LoaderCircle, MemoryStick, Receipt, RefreshCw, Rocket, Server, Shield, ToggleRight, Users, Wallet } from 'lucide-react';
+import { Activity, Cpu, Database, FlaskConical, Gift, Undo2, LoaderCircle, MemoryStick, Receipt, RefreshCw, Rocket, Server, Shield, ToggleRight, Users, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useT, type MessageKey } from '../i18n';
 import { api, CHANNELS, money, PLANS, type Channel, type BillingSettings, type FlagInfo, type PaidPlan, type PaymentRow, type Plan, type SystemOverview } from '../lib/api';
@@ -476,6 +476,9 @@ function BillingTab({ toast }: { toast: (text: string, tone?: 'ok' | 'error') =>
 }
 
 const PERCENTS = [0, 10, 25, 50, 100];
+const RING_NEXT: Record<Channel, Channel | null> = { canary: 'default', default: 'stable', stable: null };
+const RING_PREV: Record<Channel, Channel | null> = { canary: null, default: 'canary', stable: 'default' };
+const STAGE_TONE: Record<Channel, string> = { canary: 'bg-warn-soft text-warn', default: 'bg-brand-soft text-brand-ink', stable: 'bg-ok-soft text-ok' };
 
 function ReleasesTab({ toast }: { toast: (text: string, tone?: 'ok' | 'error') => void }) {
   const { t } = useT();
@@ -500,10 +503,10 @@ function ReleasesTab({ toast }: { toast: (text: string, tone?: 'ok' | 'error') =
     }
   }
 
-  async function rollout(key: string, stage: 'ga' | 'canary', percent: number) {
+  async function rollout(key: string, stage: Channel, percent: number, kind: 'promoted' | 'demoted' | 'saved' = 'saved') {
     try {
       setFlags(await api.setRollout(key, stage, percent));
-      toast(t(stage === 'ga' ? 'rollout.promoted' : 'rollout.saved'));
+      toast(t(`rollout.${kind}`, { stage: t(`channel.${stage}`) }));
     } catch (e) {
       toast(e instanceof Error ? e.message : t('common.failed'), 'error');
     }
@@ -542,19 +545,28 @@ function ReleasesTab({ toast }: { toast: (text: string, tone?: 'ok' | 'error') =
                 <div>
                   <p className="flex items-center gap-2 font-medium">
                     {t(`flags.desc.${f.key}` as MessageKey)}
-                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${f.stage === 'canary' ? 'bg-warn-soft text-warn' : 'bg-ok-soft text-ok'}`}>{t(`stage.${f.stage}`)}</span>
+                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${STAGE_TONE[f.stage]}`}>{t(`channel.${f.stage}`)}</span>
                   </p>
                   <p className="code mt-0.5 text-[12px] text-ink-3">{f.key}</p>
                 </div>
                 {editable && (
-                  <button className="btn btn-ghost btn-sm" onClick={() => rollout(f.key, f.stage === 'ga' ? 'canary' : 'ga', 100)}>
-                    {f.stage === 'ga' ? <FlaskConical size={14} /> : <Rocket size={14} />} {t(f.stage === 'ga' ? 'rollout.toCanary' : 'rollout.promote')}
-                  </button>
+                  <div className="flex flex-wrap gap-2">
+                    {RING_PREV[f.stage] && (
+                      <button className="btn btn-ghost btn-sm" onClick={() => rollout(f.key, RING_PREV[f.stage]!, 0, 'demoted')}>
+                        <Undo2 size={14} /> {t('rollout.demote', { stage: t(`channel.${RING_PREV[f.stage]!}`) })}
+                      </button>
+                    )}
+                    {RING_NEXT[f.stage] && (
+                      <button className="btn btn-ghost btn-sm" onClick={() => rollout(f.key, RING_NEXT[f.stage]!, 0, 'promoted')}>
+                        <Rocket size={14} /> {t('rollout.promote', { stage: t(`channel.${RING_NEXT[f.stage]!}`) })}
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
-              {f.stage === 'canary' && (
+              {RING_NEXT[f.stage] && (
                 <div className="mt-3 flex flex-wrap items-center gap-2 text-[12px] text-ink-2">
-                  {t('rollout.percentLabel')}
+                  {t('rollout.percentLabel', { stage: t(`channel.${RING_NEXT[f.stage]!}`) })}
                   <div className="inline-flex rounded-lg border border-line-strong p-0.5" role="radiogroup" aria-label={t('rollout.percentOf', { key: f.key })}>
                     {PERCENTS.map((p) => (
                       <button
@@ -562,7 +574,7 @@ function ReleasesTab({ toast }: { toast: (text: string, tone?: 'ok' | 'error') =
                         role="radio"
                         aria-checked={f.percent === p}
                         disabled={!editable}
-                        onClick={() => f.percent !== p && rollout(f.key, 'canary', p)}
+                        onClick={() => f.percent !== p && rollout(f.key, f.stage, p)}
                         className={`num rounded-md px-2.5 py-1 text-[12px] font-medium transition-colors ${f.percent === p ? 'bg-brand-soft text-brand-ink' : 'text-ink-3 hover:text-ink-2'}`}
                       >
                         {t('rollout.percent', { value: p })}

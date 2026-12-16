@@ -71,25 +71,25 @@ Avaliação no provider do banco: **override do usuário** (cortesia ou trial, v
 
 Na tela: o plano aparece ao lado do papel, e o botão de tema aparece com cadeado no Free (ao clicar, explica que o recurso é do Pro). O tema escuro só troca os tokens de cor (`html[data-theme='dark']`), então todos os componentes funcionam nele sem código extra.
 
-## Releases canary por conta (dinâmico, sem deploy)
+## Releases em anéis: Canary → Padrão → Estável (dinâmico, sem deploy)
 
-Cada feature tem um **estágio** (`canary` ou `GA`) e cada conta tem um **canal** (`Estável`, `Padrão` ou `Canary`), tudo editável no console (aba **Releases**) e com efeito imediato:
+Toda feature nova nasce no anel **Canary** e avança para **Padrão** e depois **Estável**. Cada conta escolhe um canal com o mesmo vocabulário. Tudo é editável no console (aba **Releases**) e vale na hora:
 
-| Canal da conta | Recebe feature em canary? |
+| Canal da conta | Recebe a feature quando ela está em… |
 |---|---|
-| **Canary** | sempre, primeiro |
-| **Padrão** | conforme o % de rollout (0, 10, 25, 50, 100). O sorteio é estável por conta (hash FNV-1a de conta + flag), então subir o % nunca tira quem já estava |
-| **Estável** | nunca. É o botão de "o cliente X não gostou ou achou bug, volta para o estável" |
+| **Canary** | Canary, Padrão ou Estável: recebe tudo primeiro |
+| **Padrão** | Padrão ou Estável. Se ela ainda estiver em Canary, recebe conforme o % de rollout |
+| **Estável** | só Estável. Se ela estiver em Padrão, recebe conforme o %. É o "o cliente X não gostou, volta para o estável" |
 
-"Promover a GA" libera para todos, inclusive o estável. "Voltar para canary" desfaz a promoção: só as contas fixadas no estável perdem a feature. O canal vale para a conta inteira (o admin e os usuários que ele criou).
+O % de rollout libera a feature para parte do **anel seguinte**. O sorteio é estável por conta (hash FNV-1a de conta + flag), então subir o % nunca tira quem já estava. "Voltar para…" desfaz uma promoção. O canal vale para a conta inteira (o admin e os usuários que ele criou).
 
-Precedência completa: override do usuário > plano mínimo > kill switch global > estágio/canal/rollout > global ligado > padrão. No flagd, o mesmo vem do contexto (`channel`, `account`) com `$evaluators.canaryChannel` e `fractional`.
+Precedência completa: override do usuário > plano mínimo > kill switch global > anel/canal/rollout > global ligado > padrão. No flagd, o mesmo vem do contexto (`channel`, `account`) com `$evaluators.canaryChannel` e `fractional`.
 
 **Instantâneo de verdade:**
 
 - As flags são avaliadas no servidor a cada requisição, e o JWT carrega só o id do usuário. Por isso a mudança vale na hora para a API e o MCP.
-- As telas abertas recebem um evento por **SSE** (`GET /api/events`) e reavaliam a sessão sem novo login. No teste com duas sessões abertas, a tela do cliente voltou ao estável em cerca de 0,6 s.
-- Com várias réplicas da API, a réplica que recebeu a mudança avisa as outras via **Postgres `LISTEN/NOTIFY`**, sem Redis. Com flagd, o evento `ConfigurationChanged` do OpenFeature faz o mesmo papel.
+- As telas abertas recebem um evento por **SSE** (`GET /api/events`) e reavaliam a sessão sem novo login. No teste com duas sessões abertas, a tela do cliente mudou em cerca de 0,6 s.
+- Com várias réplicas da API, a réplica que recebeu a mudança avisa as outras via **Postgres `LISTEN/NOTIFY`**. Com flagd, o evento `ConfigurationChanged` do OpenFeature faz o mesmo papel.
 
 Toda mudança fica no audit log: `flag.rollout_changed` e `user.channel_changed`. A feature de exemplo em canary é `ui.compact_table`, uma tabela mais densa.
 

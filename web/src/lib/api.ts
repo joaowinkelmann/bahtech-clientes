@@ -91,7 +91,7 @@ export const api = {
   flags: () => req<FlagInfo[]>('GET', '/api/admin/flags'),
   setFlag: (key: string, userId: string | null, enabled: boolean | null) => req<FlagInfo[]>('PUT', `/api/admin/flags/${key}`, { userId, enabled }),
   users: () => req<{ id: string; username: string; name: string; role: Role; active: boolean; plan: Plan; trialPlan: Plan | null; trialEndsAt: string | null; createdBy: string | null; releaseChannel: Channel }[]>('GET', '/api/users'),
-  setRollout: (key: string, stage: 'ga' | 'canary', percent: number) => req<FlagInfo[]>('PUT', `/api/admin/flags/${key}/rollout`, { stage, percent }),
+  setRollout: (key: string, stage: Channel, percent: number) => req<FlagInfo[]>('PUT', `/api/admin/flags/${key}/rollout`, { stage, percent }),
   setChannel: (accountId: string, channel: Channel) => req('PUT', `/api/admin/accounts/${accountId}/channel`, { channel }),
   billing: () => req<BillingOverview>('GET', '/api/billing'),
   checkout: (body: CheckoutBody) => req<CheckoutResult>('POST', '/api/billing/checkout', body),
@@ -113,7 +113,7 @@ export interface FlagInfo {
   key: string;
   defaultEnabled: boolean;
   minPlan: Plan | null;
-  stage: 'ga' | 'canary';
+  stage: Channel;
   percent: number;
   provider: string;
   editable: boolean;

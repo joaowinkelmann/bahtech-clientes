@@ -29,7 +29,7 @@ export class DatabaseFlagProvider implements Provider {
     const channel = isChannel(ctx.channel) ? ctx.channel : 'default';
     const account = typeof ctx.account === 'string' ? ctx.account : (ctx.targetingKey ?? '');
     if (!stageAllows(rollout, channel, account, flagKey)) return { value: false, reason: StandardResolutionReasons.SPLIT, variant: `stage:${rollout.stage}` };
-    if (rollout.stage === 'canary') return { value: true, reason: StandardResolutionReasons.SPLIT, variant: 'canary' };
+    if (rollout.stage !== 'stable') return { value: true, reason: StandardResolutionReasons.SPLIT, variant: rollout.stage };
     if (global) return { value: global.enabled, reason: StandardResolutionReasons.STATIC, variant: global.enabled ? 'on' : 'off' };
     const def = FLAGS[flagKey].defaultEnabled;
     return { value: def, reason: StandardResolutionReasons.DEFAULT, variant: def ? 'on' : 'off' };
