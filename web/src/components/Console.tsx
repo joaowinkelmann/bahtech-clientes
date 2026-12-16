@@ -258,7 +258,12 @@ function FlagsTab({ toast }: { toast: (text: string, tone?: 'ok' | 'error') => v
   }
 
   if (!flags) return <LoaderCircle className="animate-spin text-ink-3" />;
+  const editable = flags[0]?.editable ?? true;
   return (
+    <>
+    <p className="mb-4 rounded-xl border border-line px-4 py-3 text-[13px] text-ink-2">
+      {editable ? t('flags.providerDb') : t('flags.providerExternal', { provider: flags[0]?.provider ?? '' })}
+    </p>
     <ul className="grid gap-4">
       {flags.map((f) => {
         const global = f.overrides.find((o) => o.userId === null);
@@ -271,12 +276,12 @@ function FlagsTab({ toast }: { toast: (text: string, tone?: 'ok' | 'error') => v
                   <span className="code">{f.key}</span> · {t('flags.default', { state: t(f.defaultEnabled ? 'flags.on' : 'flags.off') })}
                 </p>
               </div>
-              <div className="flex items-center gap-2 text-[12px] text-ink-2">
+              {editable && <div className="flex items-center gap-2 text-[12px] text-ink-2">
                 {t('flags.global')}
                 <Segmented value={choiceOf(global)} onChange={(c) => change(f.key, null, c)} label={t('flags.global')} />
-              </div>
+              </div>}
             </div>
-            {users.length > 0 && (
+            {editable && users.length > 0 && (
               <div className="border-t border-line px-4 py-3">
                 <p className="mb-2 text-[12px] text-ink-3">{t('flags.users')}</p>
                 <ul className="grid gap-2">
@@ -295,5 +300,6 @@ function FlagsTab({ toast }: { toast: (text: string, tone?: 'ok' | 'error') => v
         );
       })}
     </ul>
+    </>
   );
 }

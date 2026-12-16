@@ -14,3 +14,14 @@ describe('Catálogo de flags x traduções', () => {
     expect(described.sort()).toEqual([...FLAG_KEYS].sort());
   });
 });
+
+describe('Catálogo x flags/flags.flagd.json (flags como código)', () => {
+  it('o arquivo do flagd define exatamente as flags do catálogo, todas booleanas', async () => {
+    const file = await Bun.file(new URL('../../../flags/flags.flagd.json', import.meta.url)).json();
+    expect(Object.keys(file.flags).sort()).toEqual([...FLAG_KEYS].sort());
+    for (const f of Object.values<any>(file.flags)) {
+      expect(Object.values(f.variants).every((v) => typeof v === 'boolean')).toBe(true);
+      expect(f.variants).toHaveProperty(f.defaultVariant);
+    }
+  });
+});

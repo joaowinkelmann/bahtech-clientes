@@ -39,12 +39,20 @@ Botão **Console** (só superadmin), com atualização a cada 5 s:
 - **HTTP:** requisições, 5xx, p50/p95 e rotas mais chamadas nos últimos 5 min.
 - **`GET /metrics`:** formato Prometheus, protegido por `METRICS_TOKEN` (sem token responde 404).
 
-## Feature flags
+## Feature flags (OpenFeature)
 
-- O catálogo fica no código (`src/Flags/Domain/FeatureFlag.ts`). O banco só guarda overrides (`db/migrations/0002_feature_flags.sql`).
-- Precedência: **override do usuário > override global > padrão**. O superadmin sempre tem tudo ligado, para não se trancar para fora.
+A avaliação usa o **[OpenFeature](https://openfeature.dev)** (padrão CNCF), então o fornecedor de flags é uma peça trocável e o código da aplicação não muda:
+
+| `FLAG_PROVIDER` | Onde ficam as regras | Console |
+|---|---|---|
+| `database` (padrão) | Provider próprio (`DatabaseFlagProvider`): catálogo no código e overrides global/por usuário no Postgres | Editável, com auditoria (`flag.set` / `flag.cleared`) |
+| `flagd` | **Flags como código** em `flags/flags.flagd.json` (versionado no git, com targeting por papel), servidas pelo [flagd](https://flagd.dev) (`docker compose --profile flagd up -d`) | Somente leitura |
+
+Trocar por Unleash, LaunchDarkly, Flagsmith etc. é instanciar o provider OpenFeature correspondente em `src/container.ts`.
+
+- Precedência no provider do banco: **override do usuário > override global > padrão do catálogo**. O superadmin sempre tem tudo ligado, para não se trancar para fora.
 - Flags atuais: `customers.export_csv` (exportação CSV com proteção contra injeção de fórmula), `customers.history` e `mcp.access`. O bloqueio é aplicado **na API**, não só na tela.
-- Cada mudança é auditada (`flag.set` / `flag.cleared`). Um teste garante que toda flag do catálogo tem descrição em todos os idiomas.
+- Testes de drift garantem que o catálogo, o `flags.flagd.json` e as traduções têm exatamente as mesmas flags. No CI, um flagd real (imagem fixada por digest) roda a suíte de integração.
 
 ## i18n
 

@@ -7,6 +7,7 @@ export interface Config {
   databaseUrl: string;
   replicaUrls: string[];
   metricsToken: string;
+  flags: { provider: 'database' | 'flagd'; flagdHost: string; flagdPort: number };
   jwtSecret: string;
   jwtTtlMinutes: number;
   superAdmin: { username: string; password: string };
@@ -27,6 +28,11 @@ export function loadConfig(): Config {
     jwtSecret,
     replicaUrls: (env('DATABASE_REPLICA_URLS', '') ?? '').split(',').filter(Boolean),
     metricsToken: env('METRICS_TOKEN', '')!,
+    flags: {
+      provider: env('FLAG_PROVIDER', 'database') === 'flagd' ? 'flagd' : 'database',
+      flagdHost: env('FLAGD_HOST', 'localhost')!,
+      flagdPort: Number(env('FLAGD_PORT', '8013')),
+    },
     jwtTtlMinutes: Number(env('JWT_TTL_MINUTES', '480')),
     superAdmin: { username: env('SUPERADMIN_USERNAME', '')!, password: env('SUPERADMIN_PASSWORD', '')! },
     corsOrigins: (env('CORS_ORIGINS', '') ?? '').split(',').filter(Boolean),

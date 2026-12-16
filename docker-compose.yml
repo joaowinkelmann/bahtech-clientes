@@ -45,6 +45,18 @@ services:
       retries: 10
     networks: [internal] # banco sem porta publicada
 
+  # Opcional: FLAG_PROVIDER=flagd + `docker compose --profile flagd up -d`
+  bahtech-flagd:
+    <<: *hardening
+    profiles: [flagd]
+    image: ghcr.io/open-feature/flagd@sha256:ff8a3331927805db001af431d27580a404e3dbcdcc1b94426984c46f7564d808 # digest testado; atualizado pelo Dependabot
+    container_name: bahtech-flagd
+    command: start --uri file:/flags/flags.flagd.json
+    read_only: true
+    volumes:
+      - ./flags:/flags:ro
+    networks: [internal]
+
 networks:
   internal: { internal: true }
   edge: {}

@@ -67,3 +67,24 @@ describe('FlagService', () => {
     expect(csv.overrides).toEqual([{ userId: 'u-ana', enabled: true }]);
   });
 });
+
+describe('Provider OpenFeature plugável', () => {
+  it('usa um provider externo (ex.: flagd/Unleash) e trava a edição local', async () => {
+    const { InMemoryProvider } = await import('@openfeature/server-sdk');
+    const external = new InMemoryProvider({
+      'customers.export_csv': {
+        variants: { on: true, off: false },
+        defaultVariant: 'off',
+        disabled: false,
+        contextEvaluator: (ctx) => (ctx.role === 'ADMIN' ? 'on' : 'off'),
+      },
+    });
+    const ext = new FlagService(new InMemoryFlagStore(), audit, external);
+    expect((await ext.evaluate(ana))['customers.export_csv']).toBe(true);
+    expect((await ext.evaluate({ id: 'v', name: 'V', role: Role.Viewer }))['customers.export_csv']).toBe(false);
+    // flag ausente no provider externo cai no padrão do catálogo
+    expect((await ext.evaluate(ana))['mcp.access']).toBe(true);
+    await expect(ext.set(root, 'mcp.access', null, false)).rejects.toThrow(/externamente/);
+    expect((await ext.list(root))[0]).toMatchObject({ editable: false, provider: 'in-memory' });
+  });
+});

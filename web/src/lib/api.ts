@@ -95,6 +95,8 @@ export const UFS = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN 
 export interface FlagInfo {
   key: string;
   defaultEnabled: boolean;
+  provider: string;
+  editable: boolean;
   overrides: { userId: string | null; enabled: boolean }[];
 }
 

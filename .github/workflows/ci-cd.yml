@@ -54,11 +54,14 @@ jobs:
         options: --health-cmd pg_isready --health-interval 5s --health-retries 10
     env:
       TEST_DATABASE_URL: postgresql://test:test@localhost:5432/test
+      TEST_FLAGD_PORT: "8013"
     steps:
       - uses: actions/checkout@v6
         with: { persist-credentials: false }
       - uses: oven-sh/setup-bun@v2
         with: { bun-version-file: package.json }
+      - name: flagd com as flags versionadas no repositório
+        run: docker run -d -p 8013:8013 -v "$PWD/flags:/flags:ro" ghcr.io/open-feature/flagd@sha256:ff8a3331927805db001af431d27580a404e3dbcdcc1b94426984c46f7564d808 start --uri file:/flags/flags.flagd.json
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
       - run: cd web && bun run typecheck && bun run test
