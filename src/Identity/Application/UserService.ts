@@ -18,7 +18,7 @@ export class UserService {
   constructor(
     private readonly users: UserRepository,
     private readonly audit: AuditLog,
-    private readonly opts: { reserved?: string[] } = {},
+    private readonly opts: { reserved?: string[]; trialPolicy?: () => Promise<{ plan: Plan; endsAt: Date } | null> } = {},
   ) {}
 
   async list(actor: Actor): Promise<UserView[]> {
@@ -44,12 +44,19 @@ export class UserService {
       throw new DomainError('Este usuário é reservado', 'username');
     }
     if (await this.users.findByUsername(v.username)) throw new ConflictError('Usuário já existe', 'username');
+    // Superadmin cria contas (com trial automático, se configurado); as demais criações herdam a assinatura da conta.
+    const root = actor.role === Role.SuperAdmin;
+    const creator = root ? null : await this.users.findById(actor.id);
+    const trial = root && input.role === Role.Admin && this.opts.trialPolicy ? await this.opts.trialPolicy() : null;
     const record = {
       id: crypto.randomUUID(),
       username: v.username,
       name: v.name,
       role: input.role,
-      plan: actor.role === Role.SuperAdmin ? (input.plan && isPlan(input.plan) ? input.plan : Plan.Free) : (actor.plan ?? Plan.Free),
+      plan: root ? (input.plan && isPlan(input.plan) ? input.plan : Plan.Free) : (creator?.plan ?? Plan.Free),
+      trialPlan: root ? (trial?.plan ?? null) : (creator?.trialPlan ?? null),
+      trialEndsAt: root ? (trial?.endsAt ?? null) : (creator?.trialEndsAt ?? null),
+      createdBy: root ? null : (creator?.createdBy ?? actor.id),
       passwordHash: await Bun.password.hash(v.password),
       active: true,
       createdAt: new Date(),
@@ -87,7 +94,7 @@ export class UserService {
   }
 
   private async log(actor: Actor, action: string, id: string, before: UserView | null, after: UserView | null) {
-    const ser = (v: UserView | null) => v && { ...v, createdAt: v.createdAt.toISOString(), lastLoginAt: v.lastLoginAt?.toISOString() ?? null };
+    const ser = (v: UserView | null) => v && { ...v, createdAt: v.createdAt.toISOString(), lastLoginAt: v.lastLoginAt?.toISOString() ?? null, trialEndsAt: v.trialEndsAt?.toISOString() ?? null };
     await this.audit.record({
       at: new Date(),
       actor,

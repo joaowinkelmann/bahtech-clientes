@@ -8,6 +8,10 @@ export interface UserRecord {
   name: string;
   role: Role;
   plan: Plan;
+  trialPlan: Plan | null;
+  trialEndsAt: Date | null;
+  /** Conta (admin) que criou este usuário; null quando criado pelo superadmin. */
+  createdBy: string | null;
   passwordHash: string;
   active: boolean;
   createdAt: Date;

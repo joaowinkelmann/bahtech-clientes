@@ -5,7 +5,7 @@ import type { Plan } from '../../Billing/Domain/Plan';
 import type { Role } from '../Domain/Role';
 import type { UserRecord, UserRepository } from '../Domain/User';
 
-const toRecord = (r: typeof users.$inferSelect): UserRecord => ({ ...r, role: r.role as Role, plan: r.plan as Plan });
+const toRecord = (r: typeof users.$inferSelect): UserRecord => ({ ...r, role: r.role as Role, plan: r.plan as Plan, trialPlan: r.trialPlan as Plan | null });
 
 export class DrizzleUserRepository implements UserRepository {
   constructor(private readonly db: Db) {}

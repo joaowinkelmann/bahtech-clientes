@@ -1,4 +1,4 @@
-import { bigserial, boolean, jsonb, pgEnum, pgTable, text, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';
+import { bigserial, boolean, integer, jsonb, smallint, pgEnum, pgTable, text, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';
 
 export const customerStatus = pgEnum('customer_status', ['PENDING', 'ACTIVE', 'SUSPENDED', 'INACTIVE']);
 export const userRole = pgEnum('user_role', ['ADMIN', 'MODERATOR', 'VIEWER']);
@@ -28,6 +28,9 @@ export const users = pgTable('users', {
   name: varchar('name', { length: 80 }).notNull(),
   role: userRole('role').notNull(),
   plan: planEnum('plan').notNull().default('FREE'),
+  trialPlan: planEnum('trial_plan'),
+  trialEndsAt: timestamp('trial_ends_at', { withTimezone: true }),
+  createdBy: uuid('created_by'),
   passwordHash: text('password_hash').notNull(),
   active: boolean('active').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
@@ -56,4 +59,27 @@ export const featureFlagOverrides = pgTable('feature_flag_overrides', {
   userId: varchar('user_id', { length: 64 }),
   enabled: boolean('enabled').notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const paymentStatus = pgEnum('payment_status', ['pending', 'approved', 'rejected', 'expired']);
+
+export const billingSettings = pgTable('billing_settings', {
+  id: smallint('id').primaryKey().default(1),
+  settings: jsonb('settings').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const payments = pgTable('payments', {
+  id: uuid('id').primaryKey(),
+  accountId: uuid('account_id').notNull(),
+  plan: planEnum('plan').notNull(),
+  amountCents: integer('amount_cents').notNull(),
+  method: varchar('method', { length: 8 }).notNull(),
+  status: paymentStatus('status').notNull(),
+  statusDetail: varchar('status_detail', { length: 64 }),
+  provider: varchar('provider', { length: 24 }).notNull(),
+  providerOrderId: varchar('provider_order_id', { length: 64 }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+  approvedAt: timestamp('approved_at', { withTimezone: true }),
 });

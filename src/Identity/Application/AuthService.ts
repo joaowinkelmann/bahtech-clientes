@@ -1,6 +1,6 @@
 import type { AuditLog } from '../../Audit/Domain/AuditEntry';
 import { DomainError } from '../../Shared/Domain/DomainError';
-import { Plan } from '../../Billing/Domain/Plan';
+import { effectivePlan, Plan } from '../../Billing/Domain/Plan';
 import { Role, type Actor } from '../Domain/Role';
 import { normalizeUsername, validatePassword, type UserRepository } from '../Domain/User';
 
@@ -75,7 +75,7 @@ export class AuthService {
       const u = await this.users.findByUsername(username);
       const ok = await Bun.password.verify(password ?? '', u?.passwordHash ?? this.dummyHash);
       if (u && ok && u.active) {
-        actor = { id: u.id, name: u.name, role: u.role, plan: u.plan };
+        actor = { id: u.id, name: u.name, role: u.role, plan: effectivePlan(u, new Date(now)) };
         await this.users.save({ ...u, lastLoginAt: new Date(now) });
       }
     }
@@ -121,6 +121,6 @@ export class AuthService {
   async resolve(id: string): Promise<Actor | null> {
     if (id === SUPERADMIN_ID) return { id, name: this.superUsername, role: Role.SuperAdmin, plan: Plan.Enterprise };
     const u = await this.users.findById(id);
-    return u && u.active ? { id: u.id, name: u.name, role: u.role, plan: u.plan } : null;
+    return u && u.active ? { id: u.id, name: u.name, role: u.role, plan: effectivePlan(u, this.opts.now()) } : null;
   }
 }
