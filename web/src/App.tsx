@@ -57,7 +57,9 @@ function LanguageSwitch() {
         value={locale}
         onChange={(e) => setLocale(e.target.value as Locale)}
       >
-        {Object.keys(LOCALES).map((l) => <option key={l} value={l}>{l}</option>)}
+        {(Object.entries(LOCALES) as [Locale, string][]).map(([code, name]) => (
+          <option key={code} value={code} lang={code}>{name}</option>
+        ))}
       </select>
       <span className="code uppercase">{locale.slice(0, 2)}</span>
     </label>
