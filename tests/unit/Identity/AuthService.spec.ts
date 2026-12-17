@@ -6,7 +6,7 @@ import { InMemoryAuditLog } from '../../../src/Audit/Infrastructure/InMemoryAudi
 import { Role, type Actor } from '../../../src/Identity/Domain/Role';
 import { DomainError, ForbiddenError } from '../../../src/Shared/Domain/DomainError';
 
-const SUPER = { email: 'root@example.test', password: 'uma-senha-bem-longa-123' };
+const SUPER = { email: 'root@example.test', password: crypto.randomUUID() };
 let users: InMemoryUserRepository;
 let auth: AuthService;
 let userSvc: UserService;
