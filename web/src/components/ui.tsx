@@ -13,7 +13,7 @@ const STATUS_STYLE: Record<Status, string> = {
 export function StatusPill({ status }: { status: Status }) {
   const { t } = useT();
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[12px] font-medium ${STATUS_STYLE[status]}`}>
+    <span className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-[12px] font-medium ${STATUS_STYLE[status]}`}>
       <span className="size-1.5 rounded-full bg-current" aria-hidden />
       {t(`status.${status}`)}
     </span>

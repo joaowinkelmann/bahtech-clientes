@@ -384,7 +384,9 @@ function Backoffice({ session, onLogout, onRefresh }: { session: Session; onLogo
           )
         ) : (
           <>
-            <table className="hidden w-full text-left md:table">
+            {/* Rolagem horizontal em vez de cortar as ações quando o idioma tem rótulos longos. */}
+            <div className="hidden overflow-x-auto md:block">
+            <table className="w-full text-left">
               <thead className="border-b border-line text-[12.5px] text-ink-3">
                 <tr>
                   <th className="px-4 py-2.5 font-medium">{t('table.name')}</th>
@@ -415,7 +417,7 @@ function Backoffice({ session, onLogout, onRefresh }: { session: Session; onLogo
                     </td>
                     <td className={`num px-4 whitespace-nowrap ${pad}`}>{c.cpf}</td>
                     <td className={`num px-4 whitespace-nowrap ${pad}`}>{c.phone}</td>
-                    <td className={`px-4 text-ink-2 ${pad} ${compact ? 'max-w-[340px] truncate' : 'min-w-[240px]'}`} title={compact ? c.fullAddress : undefined}>{c.fullAddress}</td>
+                    <td className={`px-4 text-ink-2 ${pad} ${compact ? 'w-full max-w-0 min-w-[160px] truncate' : 'min-w-[240px]'}`} title={compact ? c.fullAddress : undefined}>{c.fullAddress}</td>
                     <td className={`w-px px-4 ${pad}`}>
                       <RowActions c={c} can={can} history={session.flags['customers.history']} onEdit={() => { setEditing(c); setFormOpen(true); }} onAction={(a) => setPending({ c, action: a })} onHistory={() => setHistoryOf(c)} />
                     </td>
@@ -423,6 +425,7 @@ function Backoffice({ session, onLogout, onRefresh }: { session: Session; onLogo
                 ))}
               </tbody>
             </table>
+            </div>
 
             <ul className={`divide-y divide-line md:hidden ${loading ? 'opacity-60' : ''}`}>
               {data.items.map((c) => (

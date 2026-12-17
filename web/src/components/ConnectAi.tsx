@@ -35,14 +35,14 @@ export function ConnectAi(props: { open: boolean; onClose: () => void; toast: (t
           <p className="text-[13px] text-ink-2">{t('connect.lockedHint')}</p>
         </div>
       ) : (
-        <div className="grid gap-5">
-          <div className="grid gap-4 rounded-2xl border border-line p-4">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 rounded-2xl border border-line p-4">
             <Field label={t('connect.client')}>
               <select className="input sm:max-w-xs" value={client} onChange={(e) => setClient(e.target.value as ClientId)}>
                 {CLIENTS.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </Field>
-            <div className="inline-flex w-fit gap-1 rounded-xl bg-idle-soft p-1" role="tablist" aria-label={t('connect.mode')}>
+            <div className="inline-flex w-fit max-w-full flex-wrap gap-1 rounded-xl bg-idle-soft p-1" role="tablist" aria-label={t('connect.mode')}>
               {(['oauth', 'key'] as const).map((m) => (
                 <button
                   key={m}
@@ -82,7 +82,7 @@ function Snippet({ info, client, mode, token }: { info: Info; client: ClientId; 
   const s = snippet(client, mode, info.mcpUrl, info.serverName, token ?? KEY_PLACEHOLDER);
   useEffect(() => setCopied(false), [s.code]);
   return (
-    <div>
+    <div className="min-w-0">
       <div className="mb-2 flex items-center justify-between gap-2">
         <span className="text-[13px] font-medium">
           {s.where === 'file' ? t('connect.where.file', { file: s.file ?? '' }) : t(`connect.where.${s.where}`)}

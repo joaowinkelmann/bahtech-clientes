@@ -102,7 +102,7 @@ export function createApp(c: Container, opts: { webDist?: string } = {}) {
       h['X-Content-Type-Options'] = 'nosniff';
       h['X-Frame-Options'] = 'DENY';
       h['Referrer-Policy'] = 'strict-origin-when-cross-origin';
-      h['Permissions-Policy'] = 'camera=(), microphone=(), geolocation=(), usb=(), browsing-topics=()';
+      h['Permissions-Policy'] = 'camera=(), microphone=(), geolocation=(), usb=()';
       // Isola a janela (sem window.opener entre origens) e o processo da origem.
       h['Cross-Origin-Opener-Policy'] = 'same-origin';
       h['Origin-Agent-Cluster'] = '?1';
