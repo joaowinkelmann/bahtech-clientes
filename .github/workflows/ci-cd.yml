@@ -83,16 +83,21 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with: { fetch-depth: 0 }
-      - name: Calcular versão (semver a partir dos commits convencionais)
+      - name: Calcular versão (todo deploy gera pelo menos um patch)
         id: v
         run: |
+          # Commit já tagueado (ex.: v0.1.0 inicial ou re-execução): reaproveita a versão.
+          here=$(git tag --points-at HEAD --list 'v*' | sort -V | tail -n1)
+          if [ -n "$here" ]; then echo "version=${here#v}" >> "$GITHUB_OUTPUT"; echo "new=false" >> "$GITHUB_OUTPUT"; exit 0; fi
           last=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || echo v0.0.0)
           IFS=. read -r MA MI PA <<<"${last#v}"
-          log=$(git log --format=%s "${last}..HEAD" 2>/dev/null || git log --format=%s)
-          if echo "$log" | grep -qE '^[a-z]+(\(.+\))?!:|BREAKING CHANGE'; then MA=$((MA+1)); MI=0; PA=0
-          elif echo "$log" | grep -qE '^feat'; then MI=$((MI+1)); PA=0
+          log=$(git log --format='%s%n%b' "${last}..HEAD" 2>/dev/null || git log --format='%s%n%b')
+          # Conventional commits: quebra → major, feat → minor, qualquer outra coisa → patch.
+          if echo "$log" | grep -qE '^[a-z]+(\(.+\))?!:|^BREAKING CHANGE'; then MA=$((MA+1)); MI=0; PA=0
+          elif echo "$log" | grep -qE '^feat(\(.+\))?:'; then MI=$((MI+1)); PA=0
           else PA=$((PA+1)); fi
           echo "version=$MA.$MI.$PA" >> "$GITHUB_OUTPUT"
+          echo "new=true" >> "$GITHUB_OUTPUT"
       - name: Build da imagem
         run: |
           docker build -t bahtech-clientes:${{ steps.v.outputs.version }} \
@@ -115,9 +120,9 @@ jobs:
       - name: Tag e GitHub Release com notas e SBOM
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          git tag "v${{ steps.v.outputs.version }}"
-          git push origin "v${{ steps.v.outputs.version }}"
-          gh release create "v${{ steps.v.outputs.version }}" sbom.cdx.json --generate-notes
+          v="v${{ steps.v.outputs.version }}"
+          if [ "${{ steps.v.outputs.new }}" = "true" ]; then git tag "$v" && git push origin "$v"; fi
+          gh release view "$v" >/dev/null 2>&1 || gh release create "$v" sbom.cdx.json --generate-notes
 
   deploy:
     name: Deploy (minuano)
