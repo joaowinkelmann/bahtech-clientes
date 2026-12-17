@@ -1,4 +1,5 @@
 {
+  "plan.label": "套餐",
   "trial.confirmPassword": "确认密码",
   "trial.passwordMismatch": "两次输入的密码不一致。",
   "flags.search": "搜索功能开关",
@@ -198,7 +199,6 @@
   "trial.expired": "试用已结束。选择套餐后可恢复编辑。",
   "plan.PRO": "Pro",
   "plan.ENTERPRISE": "Enterprise",
-  "plan.title": "账户套餐",
   "plan.of": "{name} 的套餐",
   "plan.saved": "套餐已更新",
   "plan.rule": "设有最低套餐的开关只对该套餐及以上的账户生效;按用户的例外视为特别赠予。",

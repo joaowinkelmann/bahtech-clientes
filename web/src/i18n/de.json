@@ -1,4 +1,5 @@
 {
+  "plan.label": "Tarif",
   "trial.confirmPassword": "Passwort bestätigen",
   "trial.passwordMismatch": "Die Passwörter stimmen nicht überein.",
   "flags.search": "Feature Flags suchen",
@@ -198,7 +199,6 @@
   "trial.expired": "Der Test ist beendet. Wählen Sie einen Tarif, um wieder zu bearbeiten.",
   "plan.PRO": "Pro",
   "plan.ENTERPRISE": "Enterprise",
-  "plan.title": "Pläne der Konten",
   "plan.of": "Plan von {name}",
   "plan.saved": "Plan aktualisiert",
   "plan.rule": "Flags mit Mindestplan gelten nur für Konten mit diesem oder einem höheren Plan; eine Ausnahme pro Benutzer wirkt als Kulanz.",

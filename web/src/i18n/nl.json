@@ -1,4 +1,5 @@
 {
+  "plan.label": "Abonnement",
   "trial.confirmPassword": "Wachtwoord bevestigen",
   "trial.passwordMismatch": "De wachtwoorden komen niet overeen.",
   "flags.search": "Featureflags zoeken",
@@ -198,7 +199,6 @@
   "trial.expired": "Je proefperiode is voorbij. Kies een abonnement om weer te bewerken.",
   "plan.PRO": "Pro",
   "plan.ENTERPRISE": "Enterprise",
-  "plan.title": "Abonnementen van de accounts",
   "plan.of": "Abonnement van {name}",
   "plan.saved": "Abonnement bijgewerkt",
   "plan.rule": "Flags met een minimumabonnement gaan alleen aan voor accounts met dat abonnement of hoger; een uitzondering per gebruiker geldt als gunst.",

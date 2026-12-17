@@ -1,4 +1,5 @@
 {
+  "plan.label": "Piano",
   "trial.confirmPassword": "Conferma password",
   "trial.passwordMismatch": "Le password non coincidono.",
   "flags.search": "Cerca feature flag",
@@ -198,7 +199,6 @@
   "trial.expired": "La prova è terminata. Scegli un piano per tornare a modificare.",
   "plan.PRO": "Pro",
   "plan.ENTERPRISE": "Enterprise",
-  "plan.title": "Piani degli account",
   "plan.of": "Piano di {name}",
   "plan.saved": "Piano aggiornato",
   "plan.rule": "I flag con piano minimo si attivano solo per account con quel piano o superiore; un'eccezione per utente vale come cortesia.",

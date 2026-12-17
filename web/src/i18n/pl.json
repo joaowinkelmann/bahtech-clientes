@@ -1,4 +1,5 @@
 {
+  "plan.label": "Plan",
   "trial.confirmPassword": "Potwierdź hasło",
   "trial.passwordMismatch": "Hasła nie są zgodne.",
   "flags.search": "Szukaj flag funkcji",
@@ -198,7 +199,6 @@
   "trial.expired": "Okres próbny się zakończył. Wybierz plan, aby ponownie edytować.",
   "plan.PRO": "Pro",
   "plan.ENTERPRISE": "Enterprise",
-  "plan.title": "Plany kont",
   "plan.of": "Plan: {name}",
   "plan.saved": "Plan zaktualizowany",
   "plan.rule": "Flagi z minimalnym planem włączają się tylko dla kont z tym planem lub wyższym; wyjątek dla użytkownika działa jako gest dobrej woli.",

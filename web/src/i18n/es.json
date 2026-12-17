@@ -1,4 +1,5 @@
 {
+  "plan.label": "Plan",
   "trial.confirmPassword": "Confirmar contraseña",
   "trial.passwordMismatch": "Las contraseñas no coinciden.",
   "flags.search": "Buscar feature flags",
@@ -198,7 +199,6 @@
   "trial.expired": "La prueba ha terminado. Contrata un plan para volver a editar.",
   "plan.PRO": "Pro",
   "plan.ENTERPRISE": "Enterprise",
-  "plan.title": "Planes de las cuentas",
   "plan.of": "Plan de {name}",
   "plan.saved": "Plan actualizado",
   "plan.rule": "Las flags con plan mínimo solo se activan en cuentas de ese plan o superior; una excepción por usuario funciona como cortesía.",

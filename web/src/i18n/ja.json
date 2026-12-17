@@ -1,4 +1,5 @@
 {
+  "plan.label": "プラン",
   "trial.confirmPassword": "パスワードの確認",
   "trial.passwordMismatch": "パスワードが一致しません。",
   "flags.search": "機能フラグを検索",
@@ -198,7 +199,6 @@
   "trial.expired": "トライアルは終了しました。編集を再開するにはプランを選択してください。",
   "plan.PRO": "Pro",
   "plan.ENTERPRISE": "Enterprise",
-  "plan.title": "アカウントのプラン",
   "plan.of": "{name} のプラン",
   "plan.saved": "プランを更新しました",
   "plan.rule": "最低プランのあるフラグは、そのプラン以上のアカウントでのみ有効になります。ユーザー別の例外は特別措置として扱われます。",

@@ -1,4 +1,5 @@
 {
+  "plan.label": "Plano",
   "trial.confirmPassword": "Confirmar senha",
   "trial.passwordMismatch": "As senhas não coincidem.",
   "flags.search": "Buscar feature flags",
@@ -198,7 +199,6 @@
   "trial.expired": "A avaliação terminou. Contrate um plano para voltar a editar.",
   "plan.PRO": "Pro",
   "plan.ENTERPRISE": "Enterprise",
-  "plan.title": "Planos das contas",
   "plan.of": "Plano de {name}",
   "plan.saved": "Plano atualizado",
   "plan.rule": "Flags com plano mínimo só ligam para contas daquele plano ou acima; um override por usuário vale como cortesia.",

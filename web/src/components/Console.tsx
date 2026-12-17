@@ -37,31 +37,53 @@ export function Console(props: { toast: (text: string, tone?: 'ok' | 'error') =>
           </button>
         ))}
       </div>
-      {tab === 'system' ? <SystemTab /> : tab === 'users' ? <ActiveUsers /> : tab === 'flags' ? <FlagsTab toast={props.toast} /> : tab === 'releases' ? <ReleasesTab toast={props.toast} /> : tab === 'billing' ? <BillingTab toast={props.toast} /> : <SecurityTab toast={props.toast} />}
+      {tab === 'system' ? <SystemTab /> : tab === 'users' ? <ActiveUsers toast={props.toast} /> : tab === 'flags' ? <FlagsTab toast={props.toast} /> : tab === 'releases' ? <ReleasesTab toast={props.toast} /> : tab === 'billing' ? <BillingTab toast={props.toast} /> : <SecurityTab toast={props.toast} />}
     </section>
   );
 }
 
-function ActiveUsers() {
+function ActiveUsers({ toast }: { toast: (text: string, tone?: 'ok' | 'error') => void }) {
   const { t } = useT();
   const [users, setUsers] = useState<Awaited<ReturnType<typeof api.users>>>();
   const [failed, setFailed] = useState(false);
+  const [savingPlan, setSavingPlan] = useState(false);
   useEffect(() => {
     api.users().then((result) => setUsers(result.filter((user) => user.active))).catch(() => setFailed(true));
   }, []);
+  async function changePlan(id: string, plan: Plan) {
+    setSavingPlan(true);
+    try {
+      const updated = await api.setPlan(id, plan);
+      setUsers((current) => current?.map((user) => user.id === id ? updated : user));
+      toast(t('plan.saved'));
+    } catch (e) {
+      toast(e instanceof Error ? e.message : t('common.failed'), 'error');
+    } finally {
+      setSavingPlan(false);
+    }
+  }
   if (failed) return <p role="alert">{t('common.failed')}</p>;
   if (!users) return <p role="status">{t('app.loading')}</p>;
   return (
-    <Section icon={Users} title={t('console.tab.users')} aside={<span className="num">{users.length}</span>}>
+    <section aria-labelledby="active-users-heading" className="border-t border-line pt-4">
+      <header className="mb-3 flex items-center justify-between gap-2">
+        <h2 id="active-users-heading" className="flex items-center gap-2 text-sm font-semibold"><Users size={15} aria-hidden /> {t('console.tab.users')}</h2>
+        <span className="num text-sm text-ink-2">{users.length}</span>
+      </header>
       <ul className="divide-y divide-line">
         {users.map((user) => (
-          <li key={user.id} className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-3">
-            <div className="min-w-0 break-words"><p className="font-medium">{user.name}</p><p className="text-sm text-ink-2">{user.username}</p></div>
-            <span className="text-sm text-ink-2">{t(`role.${user.role}`)}</span>
+          <li key={user.id} className="grid items-center gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_11rem] sm:gap-4">
+            <div className="min-w-0 break-words"><p className="font-medium">{user.name}</p><p className="text-sm text-ink-2">{user.username} · {t(`role.${user.role}`)}</p></div>
+            <label className="grid gap-1">
+              <span className="label">{t('plan.label')}</span>
+              <select className="input min-h-11 text-sm" value={user.plan} disabled={savingPlan} onChange={(e) => void changePlan(user.id, e.target.value as Plan)} aria-label={t('plan.of', { name: user.name })}>
+                {PLANS.map((plan) => <option key={plan} value={plan}>{t(`plan.${plan}`)}</option>)}
+              </select>
+            </label>
           </li>
         ))}
       </ul>
-    </Section>
+    </section>
   );
 }
 
@@ -272,16 +294,6 @@ function FlagsTab({ toast }: { toast: (text: string, tone?: 'ok' | 'error') => v
     api.users().then((u) => setUsers(u.filter((x) => x.active)));
   }, []);
 
-  async function changePlan(id: string, plan: Plan) {
-    try {
-      await api.setPlan(id, plan);
-      setUsers((us) => us.map((u) => (u.id === id ? { ...u, plan } : u)));
-      toast(t('plan.saved'));
-    } catch (e) {
-      toast(e instanceof Error ? e.message : t('common.failed'), 'error');
-    }
-  }
-
   async function change(key: string, userId: string | null, c: Choice) {
     try {
       setFlags(await api.setFlag(key, userId, c === 'inherit' ? null : c === 'on'));
@@ -301,28 +313,6 @@ function FlagsTab({ toast }: { toast: (text: string, tone?: 'ok' | 'error') => v
     <p className="mb-4 rounded-xl border border-line px-4 py-3 text-[13px] text-ink-2">
       {editable ? t('flags.providerDb') : t('flags.providerExternal', { provider: flags[0]?.provider ?? '' })} {t('plan.rule')}
     </p>
-    {users.length > 0 && (
-      <section className="mb-4 rounded-xl border border-line">
-        <h3 className="border-b border-line px-4 py-3 font-medium">{t('plan.title')}</h3>
-        <ul className="grid gap-2 px-4 py-3">
-          {users.map((u) => (
-            <li key={u.id} className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[13px]">
-                {u.name} <span className="text-ink-3">· {t(`role.${u.role}`)}</span>
-              </span>
-              <select
-                className="input h-8 w-auto py-0 text-[13px]"
-                value={u.plan}
-                onChange={(e) => changePlan(u.id, e.target.value as Plan)}
-                aria-label={t('plan.of', { name: u.name })}
-              >
-                {PLANS.map((p) => <option key={p} value={p}>{t(`plan.${p}`)}</option>)}
-              </select>
-            </li>
-          ))}
-        </ul>
-      </section>
-    )}
     <label className="relative mb-4 block">
       <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" aria-hidden />
       <input className="input min-h-11 pl-9" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('flags.search')} aria-label={t('flags.search')} />

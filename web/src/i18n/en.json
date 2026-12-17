@@ -1,4 +1,5 @@
 {
+  "plan.label": "Plan",
   "trial.confirmPassword": "Confirm password",
   "trial.passwordMismatch": "Passwords do not match.",
   "flags.search": "Search feature flags",
@@ -198,7 +199,6 @@
   "trial.expired": "Your trial has ended. Choose a plan to edit again.",
   "plan.PRO": "Pro",
   "plan.ENTERPRISE": "Enterprise",
-  "plan.title": "Account plans",
   "plan.of": "{name}'s plan",
   "plan.saved": "Plan updated",
   "plan.rule": "Flags with a minimum plan only turn on for accounts on that plan or above; a per-user override works as a courtesy grant.",

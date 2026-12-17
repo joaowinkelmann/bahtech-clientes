@@ -1,4 +1,5 @@
 {
+  "plan.label": "Forfait",
   "trial.confirmPassword": "Confirmer le mot de passe",
   "trial.passwordMismatch": "Les mots de passe ne correspondent pas.",
   "flags.search": "Rechercher des feature flags",
@@ -198,7 +199,6 @@
   "trial.expired": "L’essai est terminé. Choisissez une formule pour modifier à nouveau.",
   "plan.PRO": "Pro",
   "plan.ENTERPRISE": "Enterprise",
-  "plan.title": "Plans des comptes",
   "plan.of": "Plan de {name}",
   "plan.saved": "Plan mis à jour",
   "plan.rule": "Les flags avec un plan minimum ne s'activent que pour les comptes de ce plan ou supérieur ; une exception par utilisateur fait office de geste commercial.",
