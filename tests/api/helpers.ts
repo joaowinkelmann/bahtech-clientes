@@ -11,6 +11,7 @@ export async function setup() {
   process.env.SUPERADMIN_USERNAME = SUPER.username;
   process.env.SUPERADMIN_PASSWORD = SUPER.password;
   process.env.APP_VERSION = '1.2.3-test';
+  process.env.PUBLIC_URL = 'http://localhost:8080';
   const fakeCep: CepLookup = {
     find: async (cep) =>
       cep.replace('-', '') === '90010150'

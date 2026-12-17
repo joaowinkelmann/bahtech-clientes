@@ -30,6 +30,9 @@ import { DrizzleBillingRepository } from './Billing/Infrastructure/DrizzleBillin
 import { FakePaymentGateway } from './Billing/Infrastructure/FakePaymentGateway';
 import { InMemoryBillingRepository } from './Billing/Infrastructure/InMemoryBillingRepository';
 import { MercadoPagoGateway } from './Billing/Infrastructure/MercadoPagoGateway';
+import { AccessService } from './Access/Application/AccessService';
+import { DrizzleAccessStore } from './Access/Infrastructure/DrizzleAccessStore';
+import { InMemoryAccessStore } from './Access/Infrastructure/InMemoryAccessStore';
 import type { Config } from './Shared/Infrastructure/Config';
 import { createDb } from './Shared/Infrastructure/Database';
 
@@ -43,6 +46,7 @@ export interface Container {
   flags: FlagService;
   billing: BillingService;
   mfa: MfaService;
+  access: AccessService;
   gateway: PaymentGateway;
   system: SystemService;
   metrics: RequestMetrics;
@@ -73,7 +77,9 @@ export async function buildContainer(config: Config, overrides: { cep?: CepLooku
     const billing = new BillingService(new InMemoryBillingRepository(), userRepo, gateway, audit);
     const flags = new FlagService(new InMemoryFlagStore(), audit, flagProvider());
     const mfa = await buildMfa(new InMemoryMfaStore(), audit, config);
+    const access = new AccessService(new InMemoryAccessStore(), audit, { resolveActor: (id) => auth.resolve(id) });
     return {
+      access,
       mfa,
       billing,
       gateway,
@@ -99,7 +105,9 @@ export async function buildContainer(config: Config, overrides: { cep?: CepLooku
   const flags = new FlagService(new DrizzleFlagStore(db), audit, flagProvider());
   const mfa = await buildMfa(new DrizzleMfaStore(db), audit, config);
   const stopBus = await startPostgresFlagBus(config.databaseUrl, flags, (payload) => pool.query('SELECT pg_notify($1, $2)', ['bahtech_flags', payload]));
+  const access = new AccessService(new DrizzleAccessStore(db), audit, { resolveActor: (id) => auth.resolve(id) });
   return {
+    access,
     mfa,
     billing,
     gateway,

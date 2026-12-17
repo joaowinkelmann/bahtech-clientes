@@ -1,3 +1,4 @@
+import { accessRoutes, oauthRoutes } from './Access/Interfaces/AccessRoutes';
 import { eventRoutes } from './Flags/Interfaces/EventRoutes';
 import { billingAdminRoutes, billingRoutes, mercadoPagoWebhook } from './Billing/Interfaces/BillingRoutes';
 import { cors } from '@elysia/cors';
@@ -28,6 +29,9 @@ const CSP = [
   "form-action 'self'",
 ].join('; ');
 
+/** Rotas usadas por clientes de fora do navegador do app (CLIs, IDEs, claude.ai): CORS aberto, sem cookie. */
+const PUBLIC_API = /^\/(mcp|oauth\/(token|register)|\.well-known\/|api\/webhooks\/)/;
+
 export function createApp(c: Container, opts: { webDist?: string } = {}) {
   const webDist = opts.webDist ?? join(process.cwd(), 'web/dist');
   const app = new Elysia()
@@ -57,6 +61,19 @@ export function createApp(c: Container, opts: { webDist?: string } = {}) {
       if (!route?.startsWith('/api') && route !== '/mcp') return;
       c.metrics.record(`${request.method} ${route}`, Number(set.status ?? 200), t0 ? performance.now() - t0 : 0);
     })
+    .onRequest(({ request, set }) => {
+      const path = new URL(request.url).pathname;
+      if (!PUBLIC_API.test(path)) return;
+      const h = set.headers as Record<string, string>;
+      h['Access-Control-Allow-Origin'] = '*';
+      h['Access-Control-Expose-Headers'] = 'WWW-Authenticate, Mcp-Session-Id';
+      if (request.method === 'OPTIONS') {
+        h['Access-Control-Allow-Methods'] = 'GET, POST, DELETE, OPTIONS';
+        h['Access-Control-Allow-Headers'] = 'Authorization, Content-Type, Mcp-Protocol-Version, Mcp-Session-Id';
+        h['Access-Control-Max-Age'] = '600';
+        return new Response(null, { status: 204, headers: h });
+      }
+    })
     .onAfterHandle({ as: 'global' }, ({ set }) => {
       const h = set.headers as Record<string, string>;
       h['X-Content-Type-Options'] = 'nosniff';
@@ -67,8 +84,10 @@ export function createApp(c: Container, opts: { webDist?: string } = {}) {
       if (c.config.isProd) h['Strict-Transport-Security'] = 'max-age=63072000; includeSubDomains';
     })
     // CSRF: mutações autenticadas por cookie precisam vir da mesma origem.
-    .onBeforeHandle({ as: 'global' }, ({ request, set }) => {
+    .onBeforeHandle({ as: 'global' }, ({ request, set, path }) => {
       if (['GET', 'HEAD', 'OPTIONS'].includes(request.method)) return;
+      // Endpoints sem cookie (OAuth, MCP por Bearer, webhooks): CSRF não se aplica.
+      if (PUBLIC_API.test(path)) return;
       if (request.headers.get('authorization')) return;
       const origin = request.headers.get('origin');
       if (!origin) return;
@@ -94,6 +113,8 @@ export function createApp(c: Container, opts: { webDist?: string } = {}) {
     .use(userRoutes(c))
     .use(adminRoutes(c))
     .use(metricsRoute(c))
+    .use(oauthRoutes(c))
+    .use(accessRoutes(c))
     .use(eventRoutes(c))
     .use(billingRoutes(c))
     .use(billingAdminRoutes(c))

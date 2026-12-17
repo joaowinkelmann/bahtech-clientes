@@ -35,13 +35,17 @@ async function run(fn: () => Promise<unknown>) {
  * um Leitor nem enxerga as ferramentas de escrita. Tudo passa pelos mesmos casos de uso
  * da API, então RBAC e auditoria (via = "mcp") são idênticos.
  */
-export function createMcpServer(c: Container, actor: Actor): McpServer {
+const READ_PERMS: Permission[] = ['customers:read', 'customers:read_pii', 'audit:read'];
+
+/** scopes = escopos do token (API key ou OAuth). Sem customers.write, só ferramentas de leitura. */
+export function createMcpServer(c: Container, actor: Actor, scopes: readonly string[] = ['customers.read', 'customers.write']): McpServer {
   const server = new McpServer({ name: 'bahtech-clientes', version: c.config.version.version });
   const meta = { via: 'mcp' as const };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const tool = (perm: Permission, name: string, def: any, cb: (args: any) => Promise<unknown>) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    if (can(actor.role, perm)) (server.registerTool as any)(name, def, (args: any) => run(() => cb(args)));
+    const scoped = READ_PERMS.includes(perm) ? scopes.includes('customers.read') : scopes.includes('customers.write');
+    if (can(actor.role, perm) && scoped) (server.registerTool as any)(name, def, (args: any) => run(() => cb(args)));
   };
 
   tool('customers:read', 'buscar_clientes', {

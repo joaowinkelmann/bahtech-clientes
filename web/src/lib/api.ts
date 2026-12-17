@@ -80,6 +80,12 @@ export const api = {
   version: () => req<{ version: string; commit: string; builtAt: string; environment: string }>('GET', '/api/version'),
   me: () => req<Session>('GET', '/api/auth/me'),
   login: (username: string, password: string) => req<Session | { mfaRequired: true; challenge: string }>('POST', '/api/auth/login', { username, password }),
+  accessInfo: () => req<{ mcpUrl: string; serverName: string; allowed: boolean; scopes: string[] }>('GET', '/api/access/info'),
+  accessKeys: () => req<AccessKey[]>('GET', '/api/access/keys'),
+  createKey: (name: string, scopes: string[], expiresInDays: number | null) => req<{ token: string; key: AccessKey }>('POST', '/api/access/keys', { name, scopes, expiresInDays }),
+  revokeKey: (id: string) => req('DELETE', `/api/access/keys/${id}`),
+  oauthPending: (id: string) => req<{ id: string; clientName: string; scopes: string[]; redirectHost: string }>('GET', `/api/access/oauth/${id}`),
+  oauthConsent: (id: string, approve: boolean) => req<{ redirectTo: string }>('POST', `/api/access/oauth/${id}`, { approve }),
   mfaLogin: (challenge: string, code: string) => req<Session>('POST', '/api/auth/mfa', { challenge, code }),
   mfaStatus: () => req<{ enabled: boolean; enabledAt: string | null; recoveryCodesLeft: number }>('GET', '/api/auth/mfa/status'),
   mfaEnroll: () => req<{ secret: string; otpauthUri: string; qr: string }>('POST', '/api/auth/mfa/enroll'),
@@ -200,3 +206,15 @@ export interface PaymentRow {
 
 export const money = (cents: number, locale: string) =>
   new Intl.NumberFormat(locale, { style: 'currency', currency: 'BRL' }).format(cents / 100);
+
+export interface AccessKey {
+  id: string;
+  kind: 'pat' | 'oauth';
+  name: string;
+  clientName: string | null;
+  scopes: string[];
+  prefix: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+  expiresAt: string | null;
+}

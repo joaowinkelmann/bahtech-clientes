@@ -101,3 +101,49 @@ export const mfaFactors = pgTable('mfa_factors', {
   recoveryHashes: text('recovery_hashes').array().notNull(),
   enabledAt: timestamp('enabled_at', { withTimezone: true }),
 });
+
+export const oauthClients = pgTable('oauth_clients', {
+  clientId: varchar('client_id', { length: 64 }).primaryKey(),
+  name: varchar('name', { length: 80 }).notNull(),
+  redirectUris: text('redirect_uris').array().notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+});
+
+export const oauthPending = pgTable('oauth_pending', {
+  id: varchar('id', { length: 64 }).primaryKey(),
+  clientId: varchar('client_id', { length: 64 }).notNull(),
+  redirectUri: text('redirect_uri').notNull(),
+  codeChallenge: varchar('code_challenge', { length: 128 }).notNull(),
+  scopes: text('scopes').array().notNull(),
+  state: varchar('state', { length: 500 }),
+  resource: text('resource'),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+});
+
+export const oauthCodes = pgTable('oauth_codes', {
+  hash: varchar('hash', { length: 64 }).primaryKey(),
+  clientId: varchar('client_id', { length: 64 }).notNull(),
+  userId: uuid('user_id').notNull(),
+  redirectUri: text('redirect_uri').notNull(),
+  codeChallenge: varchar('code_challenge', { length: 128 }).notNull(),
+  scopes: text('scopes').array().notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+});
+
+export const accessKeys = pgTable('access_keys', {
+  id: uuid('id').primaryKey(),
+  userId: uuid('user_id').notNull(),
+  kind: varchar('kind', { length: 8 }).notNull(),
+  name: varchar('name', { length: 80 }).notNull(),
+  clientId: varchar('client_id', { length: 64 }),
+  clientName: varchar('client_name', { length: 80 }),
+  scopes: text('scopes').array().notNull(),
+  accessHash: varchar('access_hash', { length: 64 }).notNull(),
+  refreshHash: varchar('refresh_hash', { length: 64 }),
+  prefix: varchar('prefix', { length: 16 }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+  expiresAt: timestamp('expires_at', { withTimezone: true }),
+  refreshExpiresAt: timestamp('refresh_expires_at', { withTimezone: true }),
+  revokedAt: timestamp('revoked_at', { withTimezone: true }),
+});

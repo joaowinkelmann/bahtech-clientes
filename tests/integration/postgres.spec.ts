@@ -5,6 +5,8 @@ import type { CustomerRepository } from '../../src/Customers/Domain/CustomerRepo
 import { DrizzleCustomerRepository } from '../../src/Customers/Infrastructure/DrizzleCustomerRepository';
 import { InMemoryCustomerRepository } from '../../src/Customers/Infrastructure/InMemoryCustomerRepository';
 import { Role } from '../../src/Identity/Domain/Role';
+import { AccessService } from '../../src/Access/Application/AccessService';
+import { DrizzleAccessStore } from '../../src/Access/Infrastructure/DrizzleAccessStore';
 import { FlagService } from '../../src/Flags/Application/FlagService';
 import { DrizzleFlagStore } from '../../src/Flags/Infrastructure/DrizzleFlagStore';
 import { startPostgresFlagBus } from '../../src/Flags/Infrastructure/PostgresFlagBus';
@@ -136,5 +138,27 @@ d('Postgres', () => {
     expect((await b.list(root)).find((f) => f.key === 'ui.compact_table')).toMatchObject({ stage: 'canary', percent: 25 });
     await stopA();
     await stopB();
+  });
+
+  it('acesso MCP: API key e OAuth com PKCE persistidos (só hashes no banco)', async () => {
+    await db.pool.query('TRUNCATE access_keys, oauth_codes, oauth_pending, oauth_clients CASCADE');
+    const users = new DrizzleUserRepository(db.db);
+    const audit = new DrizzleAuditLog(db.db);
+    const root = { id: 'superadmin', name: 'root', role: Role.SuperAdmin };
+    const u = await new UserService(users, audit).create(root, { username: `mcp.${Date.now()}`, name: 'MCP', password: 'senha-forte-123', role: Role.Admin });
+    const actor = { id: u.id, name: u.name, role: Role.Admin };
+    const svc = new AccessService(new DrizzleAccessStore(db.db), audit, { resolveActor: async (id) => (id === u.id ? actor : null) });
+    const { token } = await svc.createKey(actor, { name: 'pg', scopes: ['customers.read'], expiresInDays: 7 });
+    expect((await svc.resolveBearer(token))?.actor.id).toBe(u.id);
+    const { rows } = await db.pool.query('SELECT access_hash FROM access_keys');
+    expect(JSON.stringify(rows)).not.toContain(token);
+    const c = await svc.registerClient({ client_name: 'Cursor', redirect_uris: ['cursor://anysphere.cursor-retrieval/oauth/callback'] });
+    const verifier = 'x'.repeat(50);
+    const { createHash } = await import('node:crypto');
+    const req = await svc.authorizeRequest({ response_type: 'code', client_id: c.client_id, code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256' });
+    const code = new URL((await svc.consent(actor, req.id, true)).redirectTo).searchParams.get('code')!;
+    const t = await svc.exchangeCode({ code, code_verifier: verifier, client_id: c.client_id });
+    expect((await svc.resolveBearer(t.access_token))?.scopes).toEqual(['customers.read', 'customers.write']);
+    await expect(svc.exchangeCode({ code, code_verifier: verifier, client_id: c.client_id })).rejects.toThrow();
   });
 });

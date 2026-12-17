@@ -12,6 +12,8 @@ export interface Config {
   /** Subcaminho público (ex.: /batech) quando atrás de proxy reverso; vazio = raiz. */
   basePath: string;
   trustProxy: boolean;
+  /** URL pública completa (ex.: https://joaowinkelmann.com/batech): emissor OAuth e URLs do MCP. */
+  publicUrl: string;
   mfa: { key: string; issuer: string; resetSuperadmin: boolean };
   payments: { provider: 'mercadopago' | 'fake' | 'disabled'; accessToken: string; publicKey: string; webhookSecret: string };
   jwtTtlMinutes: number;
@@ -31,6 +33,7 @@ export function loadConfig(): Config {
     persistence: env('PERSISTENCE', 'postgres') === 'memory' ? 'memory' : 'postgres',
     databaseUrl: env('DATABASE_URL', 'postgresql://bahtech:bahtech@localhost:5432/bahtech')!,
     jwtSecret,
+    publicUrl: (env('PUBLIC_URL', '') || `http://localhost:${env('PORT', '8080')}${(env('BASE_PATH', '') ?? '').replace(/\/+$/, '')}`).replace(/\/+$/, ''),
     trustProxy: env('TRUST_PROXY', 'false') === 'true',
     basePath: (env('BASE_PATH', '') ?? '').replace(/\/+$/, ''),
     replicaUrls: (env('DATABASE_REPLICA_URLS', '') ?? '').split(',').filter(Boolean),

@@ -1,7 +1,8 @@
-import { Download, Gauge, Lock, Sparkles, Moon, Sun, History, Languages, LoaderCircle, LogOut, Pause, Pencil, Play, Plus, Power, RotateCcw, Search, ShieldCheck, X } from 'lucide-react';
+import { Bot, Download, Gauge, Lock, Sparkles, Moon, Sun, History, Languages, LoaderCircle, LogOut, Pause, Pencil, Play, Plus, Power, RotateCcw, Search, ShieldCheck, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Console } from './components/Console';
 import { UpgradeDialog } from './components/Upgrade';
+import { ConnectAi, OAuthConsent } from './components/ConnectAi';
 import { CustomerForm } from './components/CustomerForm';
 import { I18nProvider, LOCALES, useT, type Locale, type MessageKey } from './i18n';
 import { Dialog, Field, StatusPill, Toasts } from './components/ui';
@@ -168,6 +169,9 @@ function Backoffice({ session, onLogout, onRefresh }: { session: Session; onLogo
   const { t } = useT();
   const [consoleOpen, setConsoleOpen] = useState(false);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
+  const [connectOpen, setConnectOpen] = useState(false);
+  // Volta do /oauth/authorize: a SPA mostra o consentimento (depois do login, se precisou).
+  const [consentId, setConsentId] = useState(() => location.hash.match(/^#authorize=([\w-]{16,80})$/)?.[1] ?? null);
   const isAccount = session.actor.role === 'ADMIN';
   // Feature canary: tabela mais densa. Some na hora se a conta for fixada no canal estável.
   const compact = !!session.flags['ui.compact_table'];
@@ -249,6 +253,11 @@ function Backoffice({ session, onLogout, onRefresh }: { session: Session; onLogo
           <span className="text-[15px] font-semibold tracking-[-0.01em]">{t('app.name')}</span>
         </div>
         <div className="flex items-center gap-2">
+          {session.actor.role !== 'SUPERADMIN' && (
+            <button className="btn btn-ghost btn-sm" onClick={() => setConnectOpen(true)} aria-label={t('connect.title')}>
+              <Bot size={15} /> <span className="hidden lg:inline">{t('connect.title')}</span>
+            </button>
+          )}
           {session.actor.role === 'SUPERADMIN' && (
             <button className="btn btn-ghost btn-sm" onClick={() => setConsoleOpen(true)}>
               <Gauge size={15} /> <span className="hidden sm:inline">{t('header.console')}</span>
@@ -459,6 +468,8 @@ function Backoffice({ session, onLogout, onRefresh }: { session: Session; onLogo
       <HistorySheet customer={historyOf} onClose={() => setHistoryOf(null)} />
       {session.actor.role === 'SUPERADMIN' && <Console open={consoleOpen} onClose={() => setConsoleOpen(false)} toast={toast} />}
       {isAccount && <UpgradeDialog open={upgradeOpen} onClose={() => setUpgradeOpen(false)} onUpgraded={onRefresh} toast={toast} />}
+      {session.actor.role !== 'SUPERADMIN' && <ConnectAi open={connectOpen} onClose={() => setConnectOpen(false)} toast={toast} />}
+      {consentId && <OAuthConsent id={consentId} onDone={() => setConsentId(null)} toast={toast} />}
       <Toasts items={toasts} />
     </div>
   );
