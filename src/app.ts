@@ -15,25 +15,41 @@ import { toHttpError } from './Shared/Interfaces/Http';
 import { adminRoutes, metricsRoute } from './System/Interfaces/AdminRoutes';
 import { systemRoutes } from './System/Interfaces/SystemRoutes';
 
-const CSP = [
-  "default-src 'self'",
-  // Mercado Pago: SDK do Card Payment Brick e iframes seguros dos campos do cartão (PCI).
-  "script-src 'self' https://sdk.mercadopago.com https://http2.mlstatic.com",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: https://*.mlstatic.com https://*.mercadopago.com",
-  "font-src 'self'",
-  "connect-src 'self' https://api.mercadopago.com https://*.mercadopago.com https://*.mercadolibre.com https://*.mlstatic.com",
-  "frame-src https://*.mercadopago.com https://*.mercadolibre.com https://*.mlstatic.com",
-  "frame-ancestors 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-].join('; ');
+/**
+ * CSP do app web. `enforce` bloqueia; `reportOnly` mede Trusted Types antes de virar regra
+ * (o SDK do Mercado Pago ainda injeta HTML por innerHTML, então só observamos por enquanto).
+ */
+export function buildCsp(cfg: { isProd: boolean; basePath: string }) {
+  const report = `${cfg.basePath}/api/csp-report`;
+  const enforce = [
+    "default-src 'self'",
+    // Mercado Pago: SDK do Card Payment Brick e iframes seguros dos campos do cartão (PCI).
+    "script-src 'self' https://sdk.mercadopago.com https://http2.mlstatic.com",
+    // 'unsafe-inline' só em estilo: o Brick do Mercado Pago injeta <style>. Scripts inline seguem bloqueados.
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: https://*.mlstatic.com https://*.mercadopago.com",
+    "font-src 'self'",
+    "connect-src 'self' https://api.mercadopago.com https://*.mercadopago.com https://*.mercadolibre.com https://*.mlstatic.com",
+    "frame-src https://*.mercadopago.com https://*.mercadolibre.com https://*.mlstatic.com",
+    "object-src 'none'",
+    "worker-src 'self'",
+    "manifest-src 'self'",
+    "frame-ancestors 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    ...(cfg.isProd ? ['upgrade-insecure-requests'] : []),
+    `report-uri ${report}`,
+  ].join('; ');
+  const reportOnly = ["require-trusted-types-for 'script'", "trusted-types 'none'", `report-uri ${report}`].join('; ');
+  return { enforce, reportOnly };
+}
 
 /** Rotas usadas por clientes de fora do navegador do app (CLIs, IDEs, claude.ai): CORS aberto, sem cookie. */
 const PUBLIC_API = /^\/(mcp|oauth\/(token|register)|\.well-known\/|api\/webhooks\/)/;
 
 export function createApp(c: Container, opts: { webDist?: string } = {}) {
   const webDist = opts.webDist ?? join(process.cwd(), 'web/dist');
+  const csp = buildCsp(c.config);
   const app = new Elysia()
     .onError(({ error, code, set }) => {
       const mapped = toHttpError(error);
@@ -66,6 +82,7 @@ export function createApp(c: Container, opts: { webDist?: string } = {}) {
       if (!PUBLIC_API.test(path)) return;
       const h = set.headers as Record<string, string>;
       h['Access-Control-Allow-Origin'] = '*';
+      h['Cross-Origin-Resource-Policy'] = 'cross-origin';
       h['Access-Control-Expose-Headers'] = 'WWW-Authenticate, Mcp-Session-Id';
       if (request.method === 'OPTIONS') {
         h['Access-Control-Allow-Methods'] = 'GET, POST, DELETE, OPTIONS';
@@ -74,12 +91,19 @@ export function createApp(c: Container, opts: { webDist?: string } = {}) {
         return new Response(null, { status: 204, headers: h });
       }
     })
-    .onAfterHandle({ as: 'global' }, ({ set }) => {
+    .onAfterHandle({ as: 'global' }, ({ set, path }) => {
       const h = set.headers as Record<string, string>;
+      // Dados de cliente (PII) não devem ficar no cache do navegador nem de proxies.
+      if (path.startsWith('/api/')) h['Cache-Control'] ??= 'no-store';
       h['X-Content-Type-Options'] = 'nosniff';
       h['X-Frame-Options'] = 'DENY';
       h['Referrer-Policy'] = 'strict-origin-when-cross-origin';
-      h['Permissions-Policy'] = 'camera=(), microphone=(), geolocation=()';
+      h['Permissions-Policy'] = 'camera=(), microphone=(), geolocation=(), usb=(), browsing-topics=()';
+      // Isola a janela (sem window.opener entre origens) e o processo da origem.
+      h['Cross-Origin-Opener-Policy'] = 'same-origin';
+      h['Origin-Agent-Cluster'] = '?1';
+      // Metadados OAuth/MCP são lidos por clientes de outras origens; o resto fica restrito à própria origem.
+      h['Cross-Origin-Resource-Policy'] ??= 'same-origin';
       h['X-App-Version'] = c.config.version.version;
       if (c.config.isProd) h['Strict-Transport-Security'] = 'max-age=63072000; includeSubDomains';
     })
@@ -107,6 +131,15 @@ export function createApp(c: Container, opts: { webDist?: string } = {}) {
         },
       }),
     )
+    // Relatórios de violação de CSP (report-uri). Só registra um resumo; corpo limitado a 8 KiB.
+    .post('/api/csp-report', async ({ request, set }) => {
+      const raw = (await request.text()).slice(0, 8192);
+      try {
+        const r = JSON.parse(raw)?.['csp-report'] ?? {};
+        console.warn(JSON.stringify({ msg: 'csp-violation', directive: r['violated-directive'] ?? r['effective-directive'], blocked: r['blocked-uri'], source: r['source-file'] }));
+      } catch { /* relatório malformado: ignora */ }
+      set.status = 204;
+    }, { parse: 'none', detail: { hide: true } })
     .use(systemRoutes(c))
     .use(authRoutes(c))
     .use(customerRoutes(c))
@@ -126,7 +159,8 @@ export function createApp(c: Container, opts: { webDist?: string } = {}) {
     app.get('/*', async ({ path, set }) => {
       const rel = decodeURIComponent(path).replace(/^\/+/, '').replace(/\.\.+/g, '');
       const file = Bun.file(join(webDist, rel));
-      set.headers['Content-Security-Policy'] = CSP;
+      set.headers['Content-Security-Policy'] = csp.enforce;
+      set.headers['Content-Security-Policy-Report-Only'] = csp.reportOnly;
       if (rel && (await file.exists())) {
         if (rel.startsWith('assets/')) set.headers['Cache-Control'] = 'public, max-age=31536000, immutable';
         return file;

@@ -109,7 +109,8 @@ export const authRoutes = (c: Container, ipLimiter = new IpLimiter(Number(proces
       await c.mfa.disable(actor, body.code);
       return { ok: true };
     }, { body: t.Object({ code: t.String({ maxLength: 32 }) }), detail: { tags: ['Auth'] } })
-    .post('/logout', ({ cookie }) => {
+    .post('/logout', ({ cookie, set }) => {
+      set.headers['Clear-Site-Data'] = '"cache"';
       cookie[SESSION_COOKIE].set({ value: '', path: c.config.basePath || '/', maxAge: 0, httpOnly: true, sameSite: 'strict', secure: c.config.isProd });
       return { ok: true };
     }, { detail: { tags: ['Auth'] } })
