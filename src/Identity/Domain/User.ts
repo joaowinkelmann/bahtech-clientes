@@ -14,6 +14,7 @@ export interface UserRecord {
   trialEndsAt: Date | null;
   /** Conta (admin) que criou este usuário; null quando criado pelo superadmin. */
   createdBy: string | null;
+  selfService?: boolean;
   /** Canal de release da conta (propagado aos usuários dela). */
   releaseChannel: import('../../Flags/Domain/FeatureFlag').ReleaseChannel;
   passwordHash: string;

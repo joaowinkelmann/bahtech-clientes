@@ -24,7 +24,11 @@ export class UserService {
 
   async list(actor: Actor): Promise<UserView[]> {
     authorize(actor, 'users:manage');
-    return (await this.users.list()).map(toUserView).sort((a, b) => a.username.localeCompare(b.username));
+    return (await this.users.list())
+      .filter((user) => actor.role === Role.SuperAdmin || (actor.workspace
+        ? user.id === actor.workspace || user.createdBy === actor.workspace
+        : !user.selfService && user.createdBy === actor.id))
+      .map(toUserView).sort((a, b) => a.username.localeCompare(b.username));
   }
 
   async create(actor: Actor, input: CreateUserInput): Promise<UserView> {
@@ -92,6 +96,7 @@ export class UserService {
     authorize(actor, 'users:manage');
     const u = await this.users.findById(id);
     if (!u) throw new NotFoundError('Usuário não encontrado');
+    if (actor.role !== Role.SuperAdmin && u.createdBy !== actor.id) throw new NotFoundError('Usuário não encontrado');
     if (!canManageRole(actor.role, u.role)) throw new ForbiddenError();
     const before = toUserView(u);
     await this.users.save({ ...u, active });

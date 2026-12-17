@@ -16,8 +16,8 @@ describe('RBAC', () => {
     expect(can(Role.Moderator, 'audit:read')).toBe(false);
   });
 
-  it('admin inativa, reativa, lê auditoria e gerencia usuários', () => {
-    for (const p of ['customers:inactivate', 'customers:reactivate', 'audit:read', 'users:manage'] as const) {
+  it('admin inativa, lê auditoria e gerencia usuários', () => {
+    for (const p of ['customers:inactivate', 'audit:read', 'users:manage'] as const) {
       expect(can(Role.Admin, p)).toBe(true);
     }
     expect(can(Role.Admin, 'customers:anonymize')).toBe(false);

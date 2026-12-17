@@ -19,6 +19,7 @@ export interface CustomerInput {
   name: string;
   cpf: string;
   phone: string;
+  email?: string | null;
   address: AddressInput;
 }
 
@@ -35,9 +36,11 @@ export interface Address {
 /** Forma plana usada para persistência e auditoria. */
 export interface CustomerProps {
   id: string;
+  workspace: string | null;
   name: string;
   cpf: string;
   phone: string;
+  email: string | null;
   cep: string;
   city: string;
   state: string;
@@ -53,6 +56,16 @@ export interface CustomerProps {
 
 const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
 
+function parseEmail(value: string | null | undefined): string | null {
+  const email = value?.trim();
+  if (!email) return null;
+  if (email.length > 254 || !/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(email)) {
+    throw new DomainError('Informe um e-mail válido', 'email');
+  }
+  const separator = email.indexOf('@');
+  return email.slice(0, separator) + email.slice(separator).toLowerCase();
+}
+
 function required(value: string | null | undefined, field: string, label: string, min = 1, max = 160): string {
   const v = clean(value);
   if (v.length < min) throw new DomainError(`${label} é obrigatório`, field);
@@ -66,6 +79,7 @@ function parse(input: CustomerInput) {
     name: () => required(input.name, 'name', 'Nome', 2, 120),
     cpf: () => Cpf.create(input.cpf),
     phone: () => Phone.create(input.phone),
+    email: () => parseEmail(input.email),
     cep: () => Cep.create(a.cep),
     city: () => required(a.city, 'address.city', 'Cidade', 1, 80),
     state: () => Uf.create(a.state),
@@ -79,9 +93,11 @@ function parse(input: CustomerInput) {
 export class Customer {
   private constructor(
     readonly id: string,
+    readonly workspace: string | null,
     private _name: string,
     private _cpf: Cpf,
     private _phone: Phone,
+    private _email: string | null,
     private _address: Address,
     private _status: CustomerStatus,
     private _statusReason: string | null,
@@ -89,18 +105,20 @@ export class Customer {
     private _updatedAt: Date,
   ) {}
 
-  static register(input: CustomerInput, ctx: { id: string; now: Date }): Customer {
+  static register(input: CustomerInput, ctx: { id: string; now: Date; workspace?: string }): Customer {
     const p = parse(input);
-    const { name, cpf, phone, ...addr } = p;
-    return new Customer(ctx.id, name, cpf, phone, addr, CustomerStatus.Pending, null, ctx.now, ctx.now);
+    const { name, cpf, phone, email, ...addr } = p;
+    return new Customer(ctx.id, ctx.workspace ?? null, name, cpf, phone, email, addr, CustomerStatus.Pending, null, ctx.now, ctx.now);
   }
 
   static restore(p: CustomerProps): Customer {
     return new Customer(
       p.id,
+      p.workspace ?? null,
       p.name,
       Cpf.create(p.cpf),
       Phone.create(p.phone),
+      p.email ?? null,
       {
         cep: Cep.create(p.cep),
         city: p.city,
@@ -133,11 +151,12 @@ export class Customer {
   }
 
   update(input: CustomerInput, now: Date): void {
-    if (this.isInactive) throw new DomainError('Cliente inativo não pode ser editado; reative antes', 'status');
-    const { name, cpf, phone, ...addr } = parse(input);
+    if (this.isInactive) throw new DomainError('Cliente inativo não pode ser editado', 'status');
+    const { name, cpf, phone, email, ...addr } = parse(input);
     this._name = name;
     this._cpf = cpf;
     this._phone = phone;
+    if (input.email !== undefined) this._email = email;
     this._address = addr;
     this._updatedAt = now;
   }
@@ -145,7 +164,6 @@ export class Customer {
   activate(now: Date) { this.transition('activate', null, now); }
   suspend(reason: string, now: Date) { this.transition('suspend', reason, now); }
   inactivate(reason: string, now: Date) { this.transition('inactivate', reason, now); }
-  reactivate(now: Date) { this.transition('reactivate', null, now); }
 
   apply(action: StatusAction, reason: string | null, now: Date) { this.transition(action, reason, now); }
 
@@ -168,9 +186,11 @@ export class Customer {
     const a = this._address;
     return {
       id: this.id,
+      workspace: this.workspace,
       name: this._name,
       cpf: this._cpf.value,
       phone: this._phone.value,
+      email: this._email,
       cep: a.cep.value,
       city: a.city,
       state: a.state.value,

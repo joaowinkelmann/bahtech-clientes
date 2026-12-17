@@ -2,7 +2,7 @@ import type { AuditLog } from '../../Audit/Domain/AuditEntry';
 import { DomainError } from '../../Shared/Domain/DomainError';
 import { effectivePlan, Plan } from '../../Billing/Domain/Plan';
 import { Role, type Actor } from '../Domain/Role';
-import { normalizeUsername, validatePassword, type UserRepository } from '../Domain/User';
+import { normalizeUsername, validatePassword, type UserRecord, type UserRepository } from '../Domain/User';
 
 export class AuthError extends Error {
   constructor(message = 'Usuário ou senha inválidos', readonly status = 401) {
@@ -59,9 +59,9 @@ export class AuthService {
     return this.superUsername;
   }
 
-  async login(rawUsername: string, password: string, ip: string | null = null): Promise<Actor> {
+  async login(rawUsername: string, password: string, ip: string | null = null, portal?: 'workspace' | 'platform'): Promise<Actor> {
     const username = normalizeUsername(rawUsername);
-    const key = username;
+    const key = `${portal ?? 'internal'}:${username}`;
     const now = this.opts.now().getTime();
     const state = this.attempts.get(key);
     if (state && state.lockedUntil > now) {
@@ -70,12 +70,12 @@ export class AuthService {
 
     let actor: Actor | null = null;
     if (username === this.superUsername) {
-      if (await Bun.password.verify(password ?? '', this.superHash)) actor = { id: SUPERADMIN_ID, name: username, role: Role.SuperAdmin, plan: Plan.Enterprise };
+      if (await Bun.password.verify(password ?? '', this.superHash) && portal !== 'workspace') actor = { id: SUPERADMIN_ID, name: username, role: Role.SuperAdmin, plan: Plan.Enterprise };
     } else {
       const u = await this.users.findByUsername(username);
       const ok = await Bun.password.verify(password ?? '', u?.passwordHash ?? this.dummyHash);
-      if (u && ok && u.active) {
-        actor = { id: u.id, name: u.name, role: u.role, plan: effectivePlan(u, new Date(now)), account: u.createdBy ?? u.id, channel: u.releaseChannel };
+      if (u && ok && u.active && portal !== 'platform') {
+        actor = await this.toActor(u, new Date(now));
         await this.users.save({ ...u, lastLoginAt: new Date(now) });
       }
     }
@@ -121,6 +121,20 @@ export class AuthService {
   async resolve(id: string): Promise<Actor | null> {
     if (id === SUPERADMIN_ID) return { id, name: this.superUsername, role: Role.SuperAdmin, plan: Plan.Enterprise };
     const u = await this.users.findById(id);
-    return u && u.active ? { id: u.id, name: u.name, role: u.role, plan: effectivePlan(u, this.opts.now()), account: u.createdBy ?? u.id, channel: u.releaseChannel } : null;
+    return u && u.active ? this.toActor(u, this.opts.now()) : null;
+  }
+
+  private async toActor(user: UserRecord, now: Date): Promise<Actor | null> {
+    const owner = user.createdBy ? await this.users.findById(user.createdBy) : user;
+    if (owner?.selfService && !owner.active) return null;
+    const account = owner?.selfService ? owner : user;
+    return {
+      id: user.id, name: user.name, role: user.role, account: user.createdBy ?? user.id,
+      plan: effectivePlan(account, now), contractedPlan: account.plan, channel: account.releaseChannel,
+      ...(owner?.selfService && {
+        workspace: owner.id,
+        readOnly: owner.plan === Plan.Free && (!owner.trialEndsAt || owner.trialEndsAt <= now),
+      }),
+    };
   }
 }

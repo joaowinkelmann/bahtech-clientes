@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 # ---- build ----
-FROM oven/bun:1.4-alpine AS build
+FROM oven/bun:1.4.5-alpine AS build
 WORKDIR /app
 COPY package.json bun.lock ./
 COPY web/package.json web/
@@ -11,7 +11,7 @@ ENV APP_VERSION=${APP_VERSION}
 RUN bun run build
 
 # ---- runtime ----
-FROM oven/bun:1.4-alpine AS runtime
+FROM oven/bun:1.4.5-alpine AS runtime
 ARG APP_VERSION=dev
 ARG GIT_SHA=local
 ARG BUILD_TIME

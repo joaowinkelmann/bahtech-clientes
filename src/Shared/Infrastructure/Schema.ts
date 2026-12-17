@@ -1,4 +1,4 @@
-import { bigint, bigserial, boolean, customType, integer, jsonb, smallint, pgEnum, pgTable, text, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';
+import { bigint, bigserial, boolean, customType, integer, jsonb, smallint, pgEnum, pgTable, text, timestamp, unique, uuid, varchar, type AnyPgColumn } from 'drizzle-orm/pg-core';
 
 const bytea = customType<{ data: Uint8Array; driverData: Buffer }>({
   dataType: () => 'bytea',
@@ -12,10 +12,12 @@ export const planEnum = pgEnum('plan', ['FREE', 'PRO', 'ENTERPRISE']);
 export const releaseChannel = pgEnum('release_channel', ['stable', 'default', 'canary']);
 
 export const customers = pgTable('customers', {
+  workspace: uuid('workspace').references((): AnyPgColumn => users.id),
   id: uuid('id').primaryKey(),
   name: varchar('name', { length: 120 }).notNull(),
-  cpf: varchar('cpf', { length: 11 }).notNull().unique(),
+  cpf: varchar('cpf', { length: 11 }).notNull(),
   phone: varchar('phone', { length: 11 }).notNull(),
+  email: varchar('email', { length: 254 }),
   cep: varchar('cep', { length: 8 }).notNull(),
   city: varchar('city', { length: 80 }).notNull(),
   state: varchar('state', { length: 2 }).notNull(),
@@ -27,9 +29,10 @@ export const customers = pgTable('customers', {
   statusReason: varchar('status_reason', { length: 280 }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
-});
+}, (table) => [unique('customers_workspace_cpf_unique').on(table.workspace, table.cpf).nullsNotDistinct()]);
 
 export const users = pgTable('users', {
+  selfService: boolean('self_service').notNull().default(false),
   id: uuid('id').primaryKey(),
   username: varchar('username', { length: 32 }).notNull().unique(),
   name: varchar('name', { length: 80 }).notNull(),
@@ -114,6 +117,13 @@ export const userAvatars = pgTable('user_avatars', {
   contentType: varchar('content_type', { length: 16 }).notNull(),
   bytes: bytea('bytes').notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+});
+
+export const trialInvitations = pgTable('trial_invitations', {
+  email: varchar('email', { length: 254 }).primaryKey(),
+  hash: varchar('hash', { length: 64 }).notNull().unique(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
 });
 
 export const magicLinks = pgTable('magic_links', {

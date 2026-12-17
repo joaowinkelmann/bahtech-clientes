@@ -12,6 +12,7 @@ import { DrizzleFlagStore } from '../../src/Flags/Infrastructure/DrizzleFlagStor
 import { startPostgresFlagBus } from '../../src/Flags/Infrastructure/PostgresFlagBus';
 import { BillingService } from '../../src/Billing/Application/BillingService';
 import { DrizzleBillingRepository } from '../../src/Billing/Infrastructure/DrizzleBillingRepository';
+import { DrizzleTrialSignupStore } from '../../src/Identity/Infrastructure/DrizzleTrialSignupStore';
 import { FakePaymentGateway } from '../../src/Billing/Infrastructure/FakePaymentGateway';
 import { DrizzleUserRepository } from '../../src/Identity/Infrastructure/DrizzleUserRepository';
 import { UserService } from '../../src/Identity/Application/UserService';
@@ -98,6 +99,27 @@ d('Postgres', () => {
       db.pool.query(`INSERT INTO customers (id,name,cpf,phone,cep,city,state,street,district,number,status)
         VALUES ('${ID(9)}','x','123','51999999999','90010150','a','RS','b','c','1','PENDING')`),
     ).rejects.toThrow(/customers_cpf_digits/);
+  });
+
+  it('persiste a avaliação e isola a carteira por ambiente', async () => {
+    const signup = new DrizzleTrialSignupStore(db.db);
+    const accountId = crypto.randomUUID();
+    const otherId = crypto.randomUUID();
+    const hash = 'a'.repeat(64);
+    const invite = { hash, email: 'trial-pg@example.org', createdAt: now, expiresAt: new Date(+now + 900_000) };
+    expect(await signup.invite(invite, new Date(+now - 60_000))).toBe(true);
+    expect(await signup.invite({ ...invite, hash: 'b'.repeat(64) }, new Date(+now - 60_000))).toBe(false);
+    const record = { id: accountId, name: 'Conta', username: 'trial-pg', role: Role.Admin, selfService: true, passwordHash: '', active: true,
+      plan: 'FREE', trialPlan: 'PRO', trialEndsAt: new Date(+now + 86_400_000), createdBy: null, releaseChannel: 'default', createdAt: now, lastLoginAt: null } as const;
+    expect(await signup.complete(hash, now, record)).toMatchObject({ email: invite.email, selfService: true });
+    expect(await signup.complete(hash, now, { ...record, id: otherId, username: 'other-pg' })).toBeNull();
+
+    const customers = new DrizzleCustomerRepository(db.db);
+    const customer = Customer.register(validInput, { id: crypto.randomUUID(), now, workspace: accountId });
+    await customers.save(customer);
+    expect((await customers.findByCpf(customer.cpf.value, accountId))?.id).toBe(customer.id);
+    expect((await customers.findByCpf(customer.cpf.value, null))?.id).not.toBe(customer.id);
+
   });
 
   it('cobrança: trial, checkout Pix e upgrade persistidos (conta + usuários dela)', async () => {

@@ -8,7 +8,15 @@ const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url),
 export default defineConfig({
   // Caminhos relativos: o mesmo build roda na raiz ou num subcaminho (ex.: /batech/) atrás do nginx.
   base: './',
-  plugins: [react(), tailwind()],
+  plugins: [{
+    name: 'bahtech-admin-route',
+    configureServer(server) {
+      server.middlewares.use('/admin/', (req, res, next) => {
+        if (req.originalUrl?.split('?')[0] !== '/admin/') return next();
+        res.writeHead(308, { Location: '../admin' }).end();
+      });
+    },
+  }, react(), tailwind()],
   define: {
     __APP_VERSION__: JSON.stringify(process.env.APP_VERSION ?? pkg.version),
   },

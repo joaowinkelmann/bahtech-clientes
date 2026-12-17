@@ -2,7 +2,7 @@ import { Activity, Cpu, Database, Copy, FlaskConical, Gift, KeyRound, ShieldChec
 import { useCallback, useEffect, useState } from 'react';
 import { useT, type MessageKey } from '../i18n';
 import { api, CHANNELS, money, PLANS, type Channel, type BillingSettings, type FlagInfo, type PaidPlan, type PaymentRow, type Plan, type SystemOverview } from '../lib/api';
-import { Dialog, Field } from './ui';
+import { Field } from './ui';
 
 const bytes = (n: number) => {
   const u = ['B', 'KB', 'MB', 'GB', 'TB'];
@@ -17,28 +17,51 @@ const duration = (s: number) => {
 
 const TONE = { ok: 'bg-ok', degraded: 'bg-warn', down: 'bg-danger' } as const;
 
-export function Console(props: { open: boolean; onClose: () => void; toast: (text: string, tone?: 'ok' | 'error') => void }) {
+export function Console(props: { toast: (text: string, tone?: 'ok' | 'error') => void }) {
   const { t } = useT();
-  const [tab, setTab] = useState<'system' | 'flags' | 'releases' | 'billing' | 'security'>('system');
+  const [tab, setTab] = useState<'system' | 'users' | 'flags' | 'releases' | 'billing' | 'security'>('system');
   return (
-    <Dialog open={props.open} onClose={props.onClose} side wide title={t('console.title')} description={t('console.subtitle')}>
-      <div className="-mt-1 mb-5 flex gap-1 rounded-xl bg-idle-soft p-1" role="tablist">
-        {(['system', 'flags', 'releases', 'billing', 'security'] as const).map((k) => (
+    <section aria-label={t('console.title')}>
+      <div className="mb-5 flex flex-wrap gap-1 rounded-xl bg-idle-soft p-1" role="tablist">
+        {(['system', 'users', 'flags', 'releases', 'billing', 'security'] as const).map((k) => (
           <button
             key={k}
             role="tab"
             aria-selected={tab === k}
             onClick={() => setTab(k)}
-            className={`flex flex-1 items-center justify-center gap-2 rounded-lg py-1.5 text-[13px] font-medium transition-colors ${
+            className={`flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg px-3 text-[13px] font-medium transition-colors ${
               tab === k ? 'bg-surface text-ink shadow-[0_1px_2px_oklch(0.2_0.03_265/0.12)]' : 'text-ink-3 hover:text-ink-2'
             }`}
           >
-            {k === 'system' ? <Server size={14} /> : k === 'flags' ? <ToggleRight size={14} /> : k === 'releases' ? <Rocket size={14} /> : k === 'billing' ? <Wallet size={14} /> : <KeyRound size={14} />} {t(`console.tab.${k}`)}
+            {k === 'system' ? <Server size={14} /> : k === 'users' ? <Users size={14} /> : k === 'flags' ? <ToggleRight size={14} /> : k === 'releases' ? <Rocket size={14} /> : k === 'billing' ? <Wallet size={14} /> : <KeyRound size={14} />} {t(`console.tab.${k}`)}
           </button>
         ))}
       </div>
-      {props.open && (tab === 'system' ? <SystemTab /> : tab === 'flags' ? <FlagsTab toast={props.toast} /> : tab === 'releases' ? <ReleasesTab toast={props.toast} /> : tab === 'billing' ? <BillingTab toast={props.toast} /> : <SecurityTab toast={props.toast} />)}
-    </Dialog>
+      {tab === 'system' ? <SystemTab /> : tab === 'users' ? <ActiveUsers /> : tab === 'flags' ? <FlagsTab toast={props.toast} /> : tab === 'releases' ? <ReleasesTab toast={props.toast} /> : tab === 'billing' ? <BillingTab toast={props.toast} /> : <SecurityTab toast={props.toast} />}
+    </section>
+  );
+}
+
+function ActiveUsers() {
+  const { t } = useT();
+  const [users, setUsers] = useState<Awaited<ReturnType<typeof api.users>>>();
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    api.users().then((result) => setUsers(result.filter((user) => user.active))).catch(() => setFailed(true));
+  }, []);
+  if (failed) return <p role="alert">{t('common.failed')}</p>;
+  if (!users) return <p role="status">{t('app.loading')}</p>;
+  return (
+    <Section icon={Users} title={t('console.tab.users')} aside={<span className="num">{users.length}</span>}>
+      <ul className="divide-y divide-line">
+        {users.map((user) => (
+          <li key={user.id} className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-3">
+            <div className="min-w-0 break-words"><p className="font-medium">{user.name}</p><p className="text-sm text-ink-2">{user.username}</p></div>
+            <span className="text-sm text-ink-2">{t(`role.${user.role}`)}</span>
+          </li>
+        ))}
+      </ul>
+    </Section>
   );
 }
 
@@ -342,6 +365,9 @@ function BillingTab({ toast }: { toast: (text: string, tone?: 'ok' | 'error') =>
   const [s, setS] = useState<BillingSettings | null>(null);
   const [provider, setProvider] = useState('');
   const [payments, setPayments] = useState<PaymentRow[]>([]);
+  const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const [cashFlow, setCashFlow] = useState<Awaited<ReturnType<typeof api.cashFlow>> | null>(null);
+  const [cashFlowFailed, setCashFlowFailed] = useState(false);
   const [accounts, setAccounts] = useState<Awaited<ReturnType<typeof api.users>>>([]);
   const [grant, setGrant] = useState<{ userId: string; plan: PaidPlan; days: number }>({ userId: '', plan: 'PRO', days: 14 });
   const [busy, setBusy] = useState(false);
@@ -356,6 +382,14 @@ function BillingTab({ toast }: { toast: (text: string, tone?: 'ok' | 'error') =>
   useEffect(() => {
     load().catch(() => toast(t('common.failed'), 'error'));
   }, [load]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    let current = true;
+    setCashFlowFailed(false);
+    api.cashFlow(month).then((data) => { if (current) setCashFlow(data); })
+      .catch(() => { if (current) setCashFlowFailed(true); });
+    return () => { current = false; };
+  }, [month]);
 
   async function save() {
     if (!s) return;
@@ -385,9 +419,42 @@ function BillingTab({ toast }: { toast: (text: string, tone?: 'ok' | 'error') =>
   const reais = (cents: number) => (cents / 100).toFixed(2);
   const cents = (v: string) => Math.round(Number(v.replace(',', '.')) * 100) || 0;
   const STATUS_TONE = { approved: 'text-ok', pending: 'text-warn', rejected: 'text-danger', expired: 'text-ink-3' } as const;
+  const flow = cashFlow?.month === month ? cashFlow : null;
+  const dayFormatter = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
 
   return (
     <div>
+      <Section icon={Receipt} title={t('billing.summary')}>
+        <Field label={t('billing.cashMonth')} className="mb-3 max-w-[220px]">
+          <input className="input" type="month" value={month} onChange={(e) => { if (/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(e.target.value)) setMonth(e.target.value); }} />
+        </Field>
+        <dl className="grid divide-y divide-line rounded-xl border border-line sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+          <div className="px-4 py-3">
+            <dt className="text-[13px] text-ink-2">{t('billing.activeAdmins')}</dt>
+            <dd className="num mt-1 text-xl font-semibold">{accounts.length.toLocaleString(locale)}</dd>
+          </div>
+          <div className="px-4 py-3">
+            <dt className="text-[13px] text-ink-2">{t('billing.cashReceived')}</dt>
+            <dd className="num mt-1 text-xl font-semibold">{flow ? money(flow.receivedCents, locale) : '—'}</dd>
+          </div>
+          <div className="px-4 py-3">
+            <dt className="text-[13px] text-ink-2">{t('billing.recentApproved')}</dt>
+            <dd className="num mt-1 text-xl font-semibold">{flow ? flow.payments.toLocaleString(locale) : '—'}</dd>
+          </div>
+        </dl>
+        {cashFlowFailed ? <p className="mt-2 text-danger" role="alert">{t('common.failed')}</p>
+          : !flow ? <p className="mt-2 text-ink-2" role="status">{t('app.loading')}</p>
+          : flow.days.length ? (
+            <ul className="mt-3 divide-y divide-line">
+              {flow.days.map((entry) => (
+                <li key={entry.day} className="flex justify-between gap-3 py-2 text-sm">
+                  <time dateTime={entry.day}>{dayFormatter.format(new Date(entry.day))}</time>
+                  <span className="num font-medium">{money(entry.receivedCents, locale)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="mt-2 text-ink-2">{t('billing.noPayments')}</p>}
+      </Section>
       <p className="mb-4 rounded-xl border border-line px-4 py-3 text-[13px] text-ink-2">
         {t(`billing.provider.${provider === 'mercadopago' ? 'mercadopago' : provider === 'fake' ? 'fake' : 'disabled'}`)}
       </p>

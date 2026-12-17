@@ -5,13 +5,13 @@ import { CustomerStatus } from '../Domain/CustomerStatus';
 export class InMemoryCustomerRepository implements CustomerRepository {
   private rows = new Map<string, CustomerProps>();
 
-  async findById(id: string) {
+  async findById(id: string, workspace?: string | null) {
     const r = this.rows.get(id);
-    return r ? Customer.restore(r) : null;
+    return r && (workspace === undefined || r.workspace === workspace) ? Customer.restore(r) : null;
   }
 
-  async findByCpf(cpf: string) {
-    for (const r of this.rows.values()) if (r.cpf === cpf) return Customer.restore(r);
+  async findByCpf(cpf: string, workspace?: string | null) {
+    for (const r of this.rows.values()) if (r.cpf === cpf && (workspace === undefined || r.workspace === workspace)) return Customer.restore(r);
     return null;
   }
 
@@ -23,11 +23,12 @@ export class InMemoryCustomerRepository implements CustomerRepository {
     this.rows.delete(id);
   }
 
-  async list(f: CustomerFilter): Promise<Page<Customer>> {
+  async list(f: CustomerFilter, workspace?: string | null): Promise<Page<Customer>> {
     const page = Math.max(1, f.page ?? 1);
     const pageSize = Math.min(100, Math.max(1, f.pageSize ?? 20));
     const name = f.name ? foldName(f.name) : '';
     const all = [...this.rows.values()]
+      .filter((r) => workspace === undefined || r.workspace === workspace)
       .filter((r) => !name || foldName(r.name).includes(name))
       .filter((r) => !f.cpf || r.cpf.includes(f.cpf))
       .filter((r) => (f.status ? r.status === f.status : f.includeInactive || r.status !== CustomerStatus.Inactive))
@@ -40,9 +41,9 @@ export class InMemoryCustomerRepository implements CustomerRepository {
     };
   }
 
-  async countByStatus() {
+  async countByStatus(workspace?: string | null) {
     const out = Object.fromEntries(Object.values(CustomerStatus).map((s) => [s, 0])) as Record<CustomerStatus, number>;
-    for (const r of this.rows.values()) out[r.status]++;
+    for (const r of this.rows.values()) if (workspace === undefined || r.workspace === workspace) out[r.status]++;
     return out;
   }
 }

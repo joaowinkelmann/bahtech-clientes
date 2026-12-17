@@ -1,3 +1,5 @@
+import { version as packageVersion } from '../../../package.json';
+
 const env = (k: string, d?: string) => process.env[k] ?? d;
 
 export interface Config {
@@ -78,7 +80,7 @@ export function loadConfig(): Config {
     corsOrigins: (env('CORS_ORIGINS', '') ?? '').split(',').filter(Boolean),
     cepProviderUrl: env('CEP_PROVIDER_URL', 'https://viacep.com.br/ws')!,
     version: {
-      version: env('APP_VERSION', 'dev')!,
+      version: env('APP_VERSION', packageVersion)!,
       commit: env('GIT_SHA', 'local')!.slice(0, 7),
       builtAt: env('BUILD_TIME', new Date().toISOString())!,
       environment: env('APP_ENV', isProd ? 'production' : 'development')!,

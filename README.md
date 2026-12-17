@@ -15,14 +15,14 @@ Desafio técnico Bahtech: CRUD de clientes em tela única, ampliado para um back
 
 ## Além do básico
 
-- **Ciclo de vida:** `Pendente → Ativo ⇄ Suspenso → Inativo → (reativar) Ativo`. Suspender e inativar exigem motivo. Inativo não é editável. Nada é apagado, exceto via anonimização LGPD.
+- **Ciclo de vida:** clientes começam como pendentes, podem ser ativados e depois suspensos. O admin pode inativar clientes pendentes, ativos ou suspensos. Suspender e inativar exigem motivo. Cadastros inativos ficam disponíveis no filtro de inativos e são somente leitura.
 - **RBAC** (`src/Identity/Domain/Role.ts`):
 
   | Papel | Pode |
   |---|---|
   | Leitor | listar e ver (CPF mascarado `***.982.247-**`, sem busca por CPF) |
   | Moderador | + cadastrar, editar, ativar, suspender |
-  | Admin | + inativar, reativar, ver histórico, gerenciar moderadores/leitores |
+  | Admin | + inativar, ver histórico, gerenciar moderadores/leitores |
   | Superadmin | + anonimizar (LGPD), gerenciar admins. **Existe só no `.env`**, não no banco |
 
 - **Auditoria:** cada mudança grava antes/depois, campos alterados, motivo, canal (`web`/`api`/`mcp`) e IP. A tabela é **append-only por trigger** no Postgres. A anonimização apaga só os dados pessoais da trilha.
@@ -66,6 +66,12 @@ O envio passa por uma fila transacional (`email_outbox`) com retry (1, 5, 30 e 1
 plugável (`MAIL_PROVIDER`). O estudo de provedores (Resend, Cloudflare Email Service, Postmark, SES)
 está em [docs/mensageria.md](docs/mensageria.md).
 
+## Avaliação gratuita e financeiro da plataforma
+
+Com mensageria habilitada, o superadmin ativa a avaliação no Console → Cobrança. A tela de login oferece cadastro por e-mail com um link de uso único. Cada avaliação pública começa com uma carteira de clientes vazia. Quando expira, o administrador e sua equipe continuam consultando a carteira e o administrador pode contratar um plano.
+
+O Console → Cobrança mostra admins ativos e os recebimentos aprovados dos planos Bahtech por mês e dia (UTC). Pagamentos simulados ficam fora dos valores.
+
 ## Segurança do front
 
 Trusted Types obrigatório, CSP sem script inline, COOP/CORP, `no-store` na API e `Clear-Site-Data` no logout.
@@ -73,7 +79,7 @@ A análise de SSR (não compensa para um back-office logado) está em [docs/segu
 
 ## Console do superadmin (DevOps)
 
-Botão **Console** (só superadmin), com atualização a cada 5 s:
+O superadmin entra em `/admin/` com a credencial configurada no ambiente e passa pelo MFA quando habilitado. O painel reúne usuários ativos, configurações, faturamento e métricas com atualização a cada 5 s. O login principal continua voltado aos operadores, admins e avaliações gratuitas.
 
 - **Container:** CPU % e memória lidos do **cgroup v2** do próprio container (os mesmos números do `docker stats`, respeitando os limites do compose). Fora de container, usa as métricas do processo.
 - **Bancos:** o primário e cada réplica de `DATABASE_REPLICA_URLS`, com latência, conexões/máximo, tamanho, versão, atraso de replicação (`pg_last_xact_replay_timestamp`) e réplicas conectadas (`pg_stat_replication`, com o lag em bytes). Credenciais nunca saem da API.
@@ -209,6 +215,7 @@ API: `/api/docs` (OpenAPI). MCP no Claude Code:
 ```bash
 claude mcp add --transport http bahtech http://localhost:8080/mcp --header "Authorization: Bearer <token>"
 # token: POST /api/auth/login {"username","password","issueToken":true}
+# superadmin: inclua "portal":"platform" no corpo
 ```
 
 ## Deploy e CI/CD

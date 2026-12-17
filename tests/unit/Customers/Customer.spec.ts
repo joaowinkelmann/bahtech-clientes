@@ -21,6 +21,19 @@ export const validInput = {
 const now = new Date('2026-12-16T10:00:00Z');
 
 describe('Customer.register', () => {
+  it('preserva e-mail omitido por clientes antigos da API e permite removê-lo explicitamente', () => {
+    const c = Customer.register({ ...validInput, email: ' Maria@EXAMPLE.COM ' }, { id: 'c1', now });
+    expect(c.toSnapshot().email).toBe('Maria@example.com');
+    c.update(validInput, now);
+    expect(c.toSnapshot().email).toBe('Maria@example.com');
+    c.update({ ...validInput, email: null }, now);
+    expect(c.toSnapshot().email).toBeNull();
+  });
+
+  it('rejeita e-mail inválido', () => {
+    expect(() => Customer.register({ ...validInput, email: 'maria' }, { id: 'c1', now })).toThrow(DomainError);
+  });
+
   it('cria cliente pendente com dados normalizados', () => {
     const c = Customer.register(validInput, { id: 'c1', now });
     expect(c.name).toBe('Maria da Silva');
@@ -82,13 +95,12 @@ describe('Ciclo de vida do cliente', () => {
     expect(c.statusReason).toBe('Inadimplência');
   });
 
-  it('suspenso -> ativo limpa o motivo', () => {
+  it('cliente suspenso não volta a ativo', () => {
     const c = fresh();
     c.activate(now);
     c.suspend('Inadimplência', now);
-    c.activate(now);
-    expect(c.status).toBe(CustomerStatus.Active);
-    expect(c.statusReason).toBeNull();
+    expect(() => c.activate(now)).toThrow(DomainError);
+    expect(c.status).toBe(CustomerStatus.Suspended);
   });
 
   it('qualquer estado -> inativo, com motivo', () => {
@@ -114,11 +126,11 @@ describe('Ciclo de vida do cliente', () => {
     expect(() => c.update(validInput, now)).toThrow(/inativo/i);
   });
 
-  it('inativo pode ser reativado', () => {
+  it('cliente inativo não volta a ativo', () => {
     const c = fresh();
     c.inactivate('Cadastro duplicado', now);
-    c.reactivate(now);
-    expect(c.status).toBe(CustomerStatus.Active);
+    expect(() => c.activate(now)).toThrow(DomainError);
+    expect(c.status).toBe(CustomerStatus.Inactive);
   });
 
   it('update troca dados e atualiza updatedAt', () => {

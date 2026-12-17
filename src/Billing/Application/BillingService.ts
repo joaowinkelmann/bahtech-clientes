@@ -47,10 +47,36 @@ export class BillingService {
     return this.repo.listPayments(limit);
   }
 
+  async cashFlow(actor: Actor, month: string) {
+    authorize(actor, 'plans:manage');
+    if (!/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(month)) throw new DomainError('Informe o mês no formato AAAA-MM', 'month');
+    const start = new Date(`${month}-01T00:00:00.000Z`);
+    const end = new Date(start);
+    end.setUTCMonth(end.getUTCMonth() + 1);
+    const approved = await this.repo.listApprovedPayments(start, end);
+    const byDay = new Map<string, { day: string; receivedCents: number; payments: number }>();
+    let receivedCents = 0;
+    for (const payment of approved) {
+      const day = payment.approvedAt.toISOString().slice(0, 10);
+      const entry = byDay.get(day) ?? { day, receivedCents: 0, payments: 0 };
+      entry.receivedCents += payment.amountCents;
+      entry.payments++;
+      byDay.set(day, entry);
+      receivedCents += payment.amountCents;
+    }
+    await this.log(actor, 'billing.cash_flow_viewed', month, null, null);
+    return { month, receivedCents, payments: approved.length, days: [...byDay.values()].sort((a, b) => a.day.localeCompare(b.day)) };
+  }
+
   /** Política aplicada na criação de contas pelo superadmin. */
   async signupTrial(): Promise<{ plan: PaidPlan; endsAt: Date } | null> {
     const s = await this.repo.getSettings();
     return s.trial.enabled ? { plan: s.trial.plan, endsAt: new Date(this.now().getTime() + s.trial.days * 86_400_000) } : null;
+  }
+
+  async publicTrial() {
+    const { trial } = await this.repo.getSettings();
+    return trial.enabled ? trial : null;
   }
 
   async grantTrial(actor: Actor, accountId: string, plan: Plan, days: number) {

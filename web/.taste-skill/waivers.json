@@ -1,0 +1,27 @@
+[
+  {
+    "check": "no-visual",
+    "target": "section.login-section",
+    "reason": "This sign-in screen has one task. A feature illustration would compete with the credential form."
+  },
+  {
+    "check": "empty-area",
+    "target": "section.login-section",
+    "reason": "A centered, narrow sign-in form uses the available space without stretching inputs or adding unrelated content."
+  },
+  {
+    "check": "moment-none",
+    "target": "(the page)",
+    "reason": "An editorial animation would interrupt the keyboard-driven sign-in flow. The brief calls for an app entry screen."
+  },
+  {
+    "check": "container-edges",
+    "target": "div#root",
+    "reason": "This is the React mounting element. The visible content inside it already uses a main landmark and a section."
+  },
+  {
+    "check": "container-edges",
+    "target": "form#login-form > h1.font-semibold",
+    "reason": "The heading, labels and controls share the centered form column. They do not use the outer marketing grid."
+  }
+]

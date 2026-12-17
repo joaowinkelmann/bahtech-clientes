@@ -164,6 +164,11 @@ export function createApp(c: Container, opts: { webDist?: string } = {}) {
     const index = Bun.file(join(webDist, 'index.html'));
     app.get('/*', async ({ path, set }) => {
       const rel = decodeURIComponent(path).replace(/^\/+/, '').replace(/\.\.+/g, '');
+      if (rel === 'admin/') {
+        set.status = 308;
+        set.headers.Location = '../admin';
+        return;
+      }
       const file = Bun.file(join(webDist, rel));
       set.headers['Content-Security-Policy'] = csp.enforce;
       if (csp.reportOnly) set.headers['Content-Security-Policy-Report-Only'] = csp.reportOnly;

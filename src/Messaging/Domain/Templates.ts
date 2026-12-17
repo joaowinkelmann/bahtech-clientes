@@ -24,3 +24,13 @@ export function magicLinkEmail(p: { to: string; name: string; link: string; minu
   );
   return { to: p.to, subject, text, html };
 }
+
+export function trialInvitationEmail(p: { to: string; link: string; minutes: number }): EmailMessage {
+  const subject = 'Confirme seu cadastro no Bahtech Clientes';
+  const note = `O link vale ${p.minutes} minutos e funciona uma vez. Se você não pediu a avaliação, ignore este e-mail.`;
+  return {
+    to: p.to, subject,
+    text: `Confirme seu e-mail para iniciar a avaliação gratuita:\n${p.link}\n\n${note}`,
+    html: layout(subject, '<p>Confirme seu e-mail para iniciar a avaliação gratuita.</p>', { label: 'Concluir cadastro', href: p.link }, note),
+  };
+}

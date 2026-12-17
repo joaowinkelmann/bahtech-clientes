@@ -26,7 +26,7 @@ describe('MFA do superadmin (API)', () => {
   });
 
   it('login pede o segundo fator; o desafio não vale como sessão', async () => {
-    const l = await api.call('POST', '/api/auth/login', { body: { username: SUPER.username, password: SUPER.password, issueToken: true } });
+    const l = await api.call('POST', '/api/auth/login', { body: { ...SUPER, issueToken: true, portal: 'platform' } });
     expect(l.json).toMatchObject({ mfaRequired: true });
     expect(l.json.token).toBeUndefined();
     expect(l.headers.get('set-cookie')).toBeNull();

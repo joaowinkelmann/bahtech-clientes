@@ -6,18 +6,17 @@ export const CustomerStatus = {
 } as const;
 export type CustomerStatus = (typeof CustomerStatus)[keyof typeof CustomerStatus];
 
-export type StatusAction = 'activate' | 'suspend' | 'inactivate' | 'reactivate';
+export type StatusAction = 'activate' | 'suspend' | 'inactivate';
 
 /** Máquina de estados: de onde cada ação pode partir e para onde leva. */
 export const TRANSITIONS: Record<StatusAction, { from: CustomerStatus[]; to: CustomerStatus; needsReason: boolean }> = {
-  activate: { from: [CustomerStatus.Pending, CustomerStatus.Suspended], to: CustomerStatus.Active, needsReason: false },
+  activate: { from: [CustomerStatus.Pending], to: CustomerStatus.Active, needsReason: false },
   suspend: { from: [CustomerStatus.Active], to: CustomerStatus.Suspended, needsReason: true },
   inactivate: {
     from: [CustomerStatus.Pending, CustomerStatus.Active, CustomerStatus.Suspended],
     to: CustomerStatus.Inactive,
     needsReason: true,
   },
-  reactivate: { from: [CustomerStatus.Inactive], to: CustomerStatus.Active, needsReason: false },
 };
 
 export const STATUS_LABEL: Record<CustomerStatus, string> = {

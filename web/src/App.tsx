@@ -1,4 +1,4 @@
-import { Download, Gauge, Lock, Mail, MailCheck, Sparkles, Moon, Sun, History, LoaderCircle, Pause, Pencil, Play, Plus, Power, RotateCcw, Search, ShieldCheck, X } from 'lucide-react';
+import { Download, Eye, EyeOff, Lock, LogOut, Mail, MailCheck, Sparkles, Moon, Sun, History, LoaderCircle, Pause, Pencil, Play, Plus, Power, Search, ShieldCheck, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Console } from './components/Console';
 import { UpgradeDialog } from './components/Upgrade';
@@ -16,18 +16,19 @@ declare const __APP_VERSION__: string;
 const PAGE_SIZE = 20;
 const TABS: (Status | 'ALL')[] = ['ALL', 'PENDING', 'ACTIVE', 'SUSPENDED', 'INACTIVE'];
 
-const ACTION_COPY: Record<Action, { needsReason: boolean; perm: string; icon: typeof Play }> = {
+type Permission = Session['permissions'][number];
+
+const ACTION_COPY: Record<Action, { needsReason: boolean; perm: Permission; icon: typeof Play }> = {
   activate: { needsReason: false, perm: 'customers:activate', icon: Play },
   suspend: { needsReason: true, perm: 'customers:suspend', icon: Pause },
   inactivate: { needsReason: true, perm: 'customers:inactivate', icon: Power },
-  reactivate: { needsReason: false, perm: 'customers:reactivate', icon: RotateCcw },
 };
 
 const AVAILABLE: Record<Status, Action[]> = {
   PENDING: ['activate', 'inactivate'],
   ACTIVE: ['suspend', 'inactivate'],
-  SUSPENDED: ['activate', 'inactivate'],
-  INACTIVE: ['reactivate'],
+  SUSPENDED: ['inactivate'],
+  INACTIVE: [],
 };
 
 function useDebounced<T>(value: T, ms = 300) {
@@ -49,12 +50,17 @@ export function App() {
 
 function Root() {
   const { t } = useT();
+  const platform = location.pathname === url('/admin');
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   useEffect(() => {
     api.me().then(setSession).catch(() => setSession(null));
   }, []);
   // Tempo real: flags, rollouts, canal e plano mudam sem novo login (SSE + reavaliação da sessão).
   const loggedIn = !!session;
+  const redirectToPlatform = session?.actor.role === 'SUPERADMIN' && !platform;
+  useEffect(() => {
+    if (redirectToPlatform) location.replace(url('/admin'));
+  }, [redirectToPlatform]);
   useEffect(() => {
     if (!loggedIn) return;
     const es = new EventSource(url('/api/events'));
@@ -69,34 +75,76 @@ function Root() {
       es.close();
     };
   }, [loggedIn]);
-  if (session === undefined) return <div className="grid min-h-dvh place-items-center text-ink-3" role="status" aria-label={t('app.loading')}><LoaderCircle className="animate-spin" /></div>;
+  if (session === undefined || redirectToPlatform) return <div className="grid min-h-dvh place-items-center text-ink-3" role="status" aria-label={t('app.loading')}><LoaderCircle className="animate-spin" /></div>;
+  if (!session || (platform && session.actor.role !== 'SUPERADMIN')) return <Login platform={platform} onLogin={setSession} />;
   return (
     <>
-      {session ? <Backoffice session={session} onLogout={() => setSession(null)} onRefresh={() => api.me().then(setSession).catch(() => {})} /> : <Login onLogin={setSession} />}
+      {platform ? <Platform onLogout={() => setSession(null)} /> : <Backoffice session={session} onLogout={() => setSession(null)} onRefresh={() => api.me().then(setSession).catch(() => {})} />}
       <VersionBadge />
     </>
   );
 }
 
+function Platform({ onLogout }: { onLogout: () => void }) {
+  const { t } = useT();
+  const [toasts, setToasts] = useState<{ id: number; text: string; tone: 'ok' | 'error' }[]>([]);
+  const nextToast = useRef(0);
+  function toast(text: string, tone: 'ok' | 'error' = 'ok') {
+    const id = nextToast.current++;
+    setToasts((items) => [...items, { id, text, tone }]);
+    setTimeout(() => setToasts((items) => items.filter((item) => item.id !== id)), 3600);
+  }
+
+  return (
+    <main className="mx-auto min-h-[calc(100dvh-56px)] max-w-6xl px-4 pb-8 sm:px-6">
+      <header className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-line py-5">
+        <div className="flex items-center gap-3">
+          <ShieldCheck className="size-6 text-brand-ink" aria-hidden />
+          <h1 className="text-xl font-semibold tracking-tight">{t('console.title')}</h1>
+        </div>
+        <button className="btn btn-ghost min-h-11" onClick={() => void api.logout().then(onLogout).catch(() => toast(t('common.failed'), 'error'))}>
+          <LogOut size={16} /> {t('header.logout')}
+        </button>
+      </header>
+      <Console toast={toast} />
+      <Toasts items={toasts} />
+    </main>
+  );
+}
+
 // Token do link mágico vem no fragmento (#magic=...): não vai para log de servidor nem para Referer.
 const magicFromHash = () => location.hash.match(/^#magic=([A-Za-z0-9_-]{20,128})$/)?.[1] ?? null;
+const trialFromHash = () => location.hash.match(/^#trial=([A-Za-z0-9_-]{43})$/)?.[1] ?? null;
 
-function Login({ onLogin }: { onLogin: (s: Session) => void }) {
+function Login({ platform, onLogin }: { platform: boolean; onLogin: (s: Session) => void }) {
   const { t } = useT();
-  const [mode, setMode] = useState<'password' | 'email'>('password');
+  const [selectedMode, setMode] = useState<'password' | 'email' | null>(null);
   const [magicEnabled, setMagicEnabled] = useState(false);
+  const [trialAvailable, setTrialAvailable] = useState(false);
+  const [trialToken] = useState(() => platform ? null : trialFromHash());
+  const [trialStep, setTrialStep] = useState<'request' | 'sent' | 'complete' | null>(() => trialToken ? 'complete' : null);
+  const [trialName, setTrialName] = useState('');
+  const mode = selectedMode ?? (magicEnabled ? 'email' : 'password');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [passwordVisible, setPasswordVisible] = useState(false);
   const [email, setEmail] = useState('');
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [checking, setChecking] = useState(() => !!magicFromHash());
+  const [checking, setChecking] = useState(() => !platform && !!magicFromHash());
   const [challenge, setChallenge] = useState<string | null>(null);
   const [code, setCode] = useState('');
+  const formRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
-    api.authOptions().then((o) => setMagicEnabled(o.magicLink)).catch(() => {});
+    if (challenge || sentTo) formRef.current?.focus();
+  }, [challenge, sentTo, checking]);
+
+  useEffect(() => {
+    if (platform) return;
+    api.authOptions().then((o) => { setMagicEnabled(o.magicLink); setTrialAvailable(o.trialSignup); }).catch(() => {});
+    if (trialToken) history.replaceState(null, '', location.pathname + location.search);
     const token = magicFromHash();
     if (!token) return;
     // Tira o token da barra de endereço antes de qualquer coisa: uso único, não deve ficar no histórico.
@@ -113,115 +161,166 @@ function Login({ onLogin }: { onLogin: (s: Session) => void }) {
 
   const toggle = () => {
     setMode(mode === 'password' ? 'email' : 'password');
+    setPasswordVisible(false);
     setError('');
     setSentTo(null);
   };
 
   if (checking) {
     return (
-      <main className="grid min-h-[calc(100dvh-56px)] place-items-center px-4">
+      <main className="grid min-h-dvh place-items-center px-4">
         <p className="flex items-center gap-2 text-ink-2" role="status"><LoaderCircle size={16} className="animate-spin" /> {t('login.linkChecking')}</p>
       </main>
     );
   }
 
   return (
-    <main className="grid min-h-[calc(100dvh-56px)] place-items-center px-4">
-      <form
-        className="w-full max-w-[360px]"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          setBusy(true);
-          setError('');
-          try {
-            if (challenge) return onLogin(await api.mfaLogin(challenge, code));
-            if (mode === 'email') {
-              await api.requestMagicLink(email.trim());
-              return setSentTo(email.trim());
-            }
-            const r = await api.login(username, password);
-            if ('mfaRequired' in r) {
-              setChallenge(r.challenge);
-              return;
-            }
-            onLogin(r);
-          } catch (err) {
-            setError(err instanceof Error ? err.message : t('login.failed'));
-          } finally {
-            setBusy(false);
-          }
-        }}
-      >
-        <div className="mb-7 flex items-center justify-between gap-2.5">
-          <span className="flex items-center gap-2.5">
-            <img src="./icon.svg" alt="" className="size-8" />
-            <span className="text-[15px] font-semibold tracking-[-0.01em]">{t('app.name')}</span>
-          </span>
-        </div>
-        {challenge ? (
-          <>
-            <h1 className="text-[22px] font-semibold tracking-[-0.02em]">{t('mfa.loginTitle')}</h1>
-            <p className="mt-1 text-ink-2">{t('mfa.loginSubtitle')}</p>
-            <div className="mt-6 grid gap-4">
-              <Field label={t('mfa.code')} hint={t('mfa.codeHint')}>
-                <input className="input num tracking-[0.2em]" autoComplete="one-time-code" inputMode="text" maxLength={11} value={code} onChange={(e) => setCode(e.target.value.trim())} autoFocus />
-              </Field>
-              {error && <p className="text-[13px] text-danger" role="alert">{error}</p>}
-              <button className="btn btn-primary h-10" disabled={busy || code.length < 6}>
-                {busy && <LoaderCircle size={15} className="animate-spin" />} {t('mfa.verify')}
-              </button>
-              <button type="button" className="btn btn-ghost h-10" onClick={() => { setChallenge(null); setCode(''); setError(''); }}>{t('common.back')}</button>
-            </div>
-          </>
-        ) : sentTo ? (
-          <div className="grid gap-4" role="status">
-            <span className="grid size-11 place-items-center rounded-full bg-brand-soft text-brand-ink"><MailCheck size={20} /></span>
-            <h1 className="text-[22px] font-semibold tracking-[-0.02em]">{t('login.linkSentTitle')}</h1>
-            <p className="text-ink-2">{t('login.linkSent', { email: sentTo })}</p>
-            <button type="button" className="btn btn-ghost h-10" onClick={() => setSentTo(null)}>{t('common.back')}</button>
-          </div>
-        ) : (
-          <>
-            <h1 className="text-[22px] font-semibold tracking-[-0.02em]">{t('login.title')}</h1>
-            <p className="mt-1 text-ink-2">{t(mode === 'email' ? 'login.emailSubtitle' : 'login.subtitle')}</p>
-            <div className="mt-6 grid gap-4">
-              {mode === 'email' ? (
-                <Field label={t('login.email')}>
-                  <input className="input" type="email" autoComplete="email" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />
-                </Field>
-              ) : (
-                <>
-                  <Field label={t('login.username')}>
-                    <input className="input" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} autoFocus />
+    <main className="login-screen">
+      <section className="login-section" data-enter>
+        <div className="wrap login-wrap">
+          <a className="skip-link" href="#login-form">{t('login.skipToForm')}</a>
+          <form
+            id="login-form"
+            ref={formRef}
+            tabIndex={-1}
+            className="w-full max-w-[360px]"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setBusy(true);
+              setError('');
+              try {
+                if (trialStep === 'request') {
+                  await api.requestTrial(email.trim());
+                  setTrialStep('sent');
+                  return;
+                }
+                if (trialStep === 'complete' && trialToken) {
+                  return onLogin(await api.completeTrial({ token: trialToken, name: trialName, username, password: password || undefined }));
+                }
+                if (challenge) return onLogin(await api.mfaLogin(challenge, code));
+                if (mode === 'email') {
+                  await api.requestMagicLink(email.trim());
+                  return setSentTo(email.trim());
+                }
+                const r = await api.login(username, password, platform ? 'platform' : 'workspace');
+                if ('mfaRequired' in r) {
+                  setChallenge(r.challenge);
+                  return;
+                }
+                onLogin(r);
+              } catch (err) {
+                setError(err instanceof Error ? err.message : t('login.failed'));
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            <img src="./icon.svg" alt="" width={32} height={32} className="mb-5 size-8" />
+            {trialStep ? (
+              <div className="grid gap-4">
+                <h1 className="text-[22px] font-semibold tracking-[-0.02em]">{t(trialStep === 'complete' ? 'trial.complete' : 'trial.start')}</h1>
+                {trialStep === 'sent' ? <p role="status" className="text-ink-2">{t('trial.sent')}</p> : (
+                  <>
+                    {trialStep === 'request' ? (
+                      <Field label={t('login.email')}>
+                        <input className="input" type="email" autoComplete="email" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} required />
+                      </Field>
+                    ) : (
+                      <>
+                        <Field label={t('trial.name')}>
+                          <input className="input" type="text" autoComplete="name" minLength={2} maxLength={80} value={trialName} onChange={(e) => setTrialName(e.target.value)} required />
+                        </Field>
+                        <Field label={t('login.username')}>
+                          <input className="input" type="text" autoComplete="username" minLength={3} maxLength={32} value={username} onChange={(e) => setUsername(e.target.value)} required />
+                        </Field>
+                        <Field label={t('login.password')} optional>
+                          <input className="input" type="password" autoComplete="new-password" minLength={12} maxLength={256} value={password} onChange={(e) => setPassword(e.target.value)} />
+                        </Field>
+                      </>
+                    )}
+                    {error && <p className="text-[13px] text-danger" role="alert">{error}</p>}
+                    <button className="btn btn-primary" disabled={busy}>{t(trialStep === 'complete' ? 'trial.start' : 'login.sendLink')}</button>
+                  </>
+                )}
+                <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => { setTrialStep(null); setError(''); }}>{t('common.back')}</button>
+              </div>
+            ) : challenge ? (
+              <>
+                <h1 className="text-[22px] font-semibold tracking-[-0.02em]">{t('mfa.loginTitle')}</h1>
+                <p className="mt-1 text-ink-2">{t('mfa.loginSubtitle')}</p>
+                <div className="mt-6 grid gap-4">
+                  <Field label={t('mfa.code')} hint={t('mfa.codeHint')}>
+                    <input className="input num tracking-[0.2em]" type="text" autoComplete="one-time-code" inputMode="text" maxLength={11} minLength={6} value={code} onChange={(e) => setCode(e.target.value.trim())} required />
                   </Field>
-                  <Field label={t('login.password')}>
-                    <input className="input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-                  </Field>
-                </>
-              )}
-              {error && <p className="text-[13px] text-danger" role="alert">{error}</p>}
-              <button className="btn btn-primary h-10" disabled={busy || (mode === 'email' ? !email.includes('@') : !username || !password)}>
-                {busy && <LoaderCircle size={15} className="animate-spin" />} {t(mode === 'email' ? 'login.sendLink' : 'login.submit')}
-              </button>
-              {(magicEnabled || mode === 'email') && (
-                <>
-                  <div className="flex items-center gap-3 text-[12px] text-ink-3" aria-hidden><span className="h-px flex-1 bg-line" />{t('login.or')}<span className="h-px flex-1 bg-line" /></div>
-                  <button type="button" className="btn btn-ghost h-10" onClick={toggle}>
-                    {mode === 'password' ? <><Mail size={15} /> {t('login.withEmail')}</> : <><Lock size={15} /> {t('login.withPassword')}</>}
+                  {error && <p className="text-[13px] text-danger" role="alert">{error}</p>}
+                  <button className="btn btn-primary" disabled={busy}>
+                    {busy && <LoaderCircle size={15} className="animate-spin" />} {t('mfa.verify')}
                   </button>
-                </>
-              )}
-            </div>
-          </>
-        )}
-      </form>
+                  <button type="button" className="btn btn-ghost h-10" onClick={() => { setChallenge(null); setCode(''); setError(''); }}>{t('common.back')}</button>
+                </div>
+              </>
+            ) : sentTo ? (
+              <div className="grid gap-4" role="status">
+                <span className="grid size-11 place-items-center rounded-full bg-brand-soft text-brand-ink"><MailCheck size={20} /></span>
+                <h1 className="text-[22px] font-semibold tracking-[-0.02em]">{t('login.linkSentTitle')}</h1>
+                <p className="text-ink-2">{t('login.linkSent', { email: sentTo })}</p>
+                <button type="button" className="btn btn-ghost h-10" onClick={() => setSentTo(null)}>{t('common.back')}</button>
+              </div>
+            ) : (
+              <>
+                <h1 className="text-[22px] font-semibold tracking-[-0.02em]">{t(platform ? 'console.title' : 'login.title')}</h1>
+                <div className="mt-6 grid gap-4">
+                  {mode === 'email' ? (
+                    <Field label={t('login.email')}>
+                      <input className="input" type="email" inputMode="email" autoComplete="email" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} required />
+                    </Field>
+                  ) : (
+                    <>
+                      <Field label={t('login.username')}>
+                        <input className="input" type="text" inputMode="text" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} required />
+                      </Field>
+                      <div className="relative">
+                        <Field label={t('login.password')}>
+                          <input id="login-password" className="input pr-12" type={passwordVisible ? 'text' : 'password'} inputMode="text" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+                        </Field>
+                        <button type="button" className="btn btn-ghost absolute right-0 bottom-0 size-11 p-0" aria-label={t('login.showPassword')} aria-pressed={passwordVisible} aria-controls="login-password" onClick={() => setPasswordVisible((visible) => !visible)}>
+                          {passwordVisible ? <EyeOff size={18} aria-hidden /> : <Eye size={18} aria-hidden />}
+                        </button>
+                      </div>
+                    </>
+                  )}
+                  {error && <p className="text-[13px] text-danger" role="alert">{error}</p>}
+                  <button className="btn btn-primary" disabled={busy}>
+                    {busy && <LoaderCircle size={15} className="animate-spin" />} {t(mode === 'email' ? 'login.sendLink' : 'login.submit')}
+                  </button>
+                  {(magicEnabled || mode === 'email') && (
+                    <>
+                      <div className="flex items-center gap-3 text-[12px] text-ink-3" aria-hidden><span className="h-px flex-1 bg-line" />{t('login.or')}<span className="h-px flex-1 bg-line" /></div>
+                      <button type="button" className="btn btn-ghost" disabled={busy} onClick={toggle}>
+                        {mode === 'password' ? <><Mail size={15} /> {t('login.withEmail')}</> : <><Lock size={15} /> {t('login.withPassword')}</>}
+                      </button>
+                    </>
+                  )}
+                  {trialAvailable && (
+                    <div className="border-t border-line pt-3 text-center">
+                      <p className="text-[13px] text-ink-2">{t('trial.noAccount')}</p>
+                      <button type="button" className="btn text-brand-ink" disabled={busy} onClick={() => { setError(''); setTrialStep('request'); }}>{t('trial.start')}</button>
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+            <span className="sr-only" role="status">{busy ? t('app.loading') : ''}</span>
+          </form>
+          <VersionBadge inline />
+        </div>
+      </section>
     </main>
   );
 }
 
 function Backoffice({ session, onLogout, onRefresh }: { session: Session; onLogout: () => void; onRefresh: () => void }) {
   const { t } = useT();
-  const [consoleOpen, setConsoleOpen] = useState(false);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   // Volta do /oauth/authorize: a SPA mostra o consentimento (depois do login, se precisou).
@@ -232,7 +331,7 @@ function Backoffice({ session, onLogout, onRefresh }: { session: Session; onLogo
   const pad = compact ? 'py-2' : 'py-3';
   const darkAllowed = !!session.flags['ui.dark_mode'];
   const { theme, toggle } = useTheme(darkAllowed);
-  const can = useCallback((p: string) => session.permissions.includes(p), [session]);
+  const can = useCallback((p: Permission) => session.permissions.includes(p), [session]);
   const [name, setName] = useState('');
   const [cpf, setCpf] = useState('');
   const [tab, setTab] = useState<Status | 'ALL'>('ALL');
@@ -307,12 +406,7 @@ function Backoffice({ session, onLogout, onRefresh }: { session: Session; onLogo
           <span className="text-[15px] font-semibold tracking-[-0.01em]">{t('app.name')}</span>
         </div>
         <div className="flex items-center gap-2">
-          {session.actor.role === 'SUPERADMIN' && (
-            <button className="btn btn-ghost btn-sm" onClick={() => setConsoleOpen(true)}>
-              <Gauge size={15} /> <span className="hidden sm:inline">{t('header.console')}</span>
-            </button>
-          )}
-          {isAccount && session.plan !== 'ENTERPRISE' && (
+          {isAccount && (session.actor.contractedPlan ?? session.plan) !== 'ENTERPRISE' && (
             <button className="btn btn-ghost btn-sm text-brand-ink" onClick={() => setUpgradeOpen(true)} aria-label={t('header.upgrade')}>
               <Sparkles size={15} /> <span className="hidden sm:inline">{t('header.upgrade')}</span>
             </button>
@@ -335,8 +429,7 @@ function Backoffice({ session, onLogout, onRefresh }: { session: Session; onLogo
             <span className="hidden text-right leading-tight sm:block">
               <span className="block text-[13px] font-medium">{session.actor.name}</span>
               <span className="inline-flex items-center gap-1 text-[12px] text-ink-3">
-                {session.actor.role === 'SUPERADMIN' && <ShieldCheck size={12} />} {t(`role.${session.actor.role}`)}
-                {session.actor.role !== 'SUPERADMIN' && <> · <span className="font-medium text-brand-ink">{t(`plan.${session.plan}`)}</span></>}
+                {t(`role.${session.actor.role}`)} · <span className="font-medium text-brand-ink">{t(`plan.${session.actor.contractedPlan ?? session.plan}`)}</span>
                 {session.actor.channel === 'canary' && <> · <span className="font-medium text-warn">{t('channel.badge.canary')}</span></>}
               </span>
             </span>
@@ -344,6 +437,8 @@ function Backoffice({ session, onLogout, onRefresh }: { session: Session; onLogo
           </button>
         </div>
       </header>
+
+      {session.actor.readOnly && <p className="mt-2 rounded-xl border border-line bg-surface px-4 py-3 text-ink-2" role="status">{t('trial.expired')}</p>}
 
       <section className="mt-4 flex flex-wrap items-end justify-between gap-4">
         <div>
@@ -515,7 +610,6 @@ function Backoffice({ session, onLogout, onRefresh }: { session: Session; onLogo
       />
       <ReasonDialog pending={pending} onClose={() => setPending(null)} onConfirm={runAction} />
       <HistorySheet customer={historyOf} onClose={() => setHistoryOf(null)} />
-      {session.actor.role === 'SUPERADMIN' && <Console open={consoleOpen} onClose={() => setConsoleOpen(false)} toast={toast} />}
       {isAccount && <UpgradeDialog open={upgradeOpen} onClose={() => setUpgradeOpen(false)} onUpgraded={onRefresh} toast={toast} />}
       <AccountSettings open={settingsOpen} onClose={() => setSettingsOpen(false)} session={session} onRefresh={onRefresh} onLogout={onLogout} toast={toast} />
       {consentId && <OAuthConsent id={consentId} onDone={() => setConsentId(null)} toast={toast} />}
@@ -524,7 +618,7 @@ function Backoffice({ session, onLogout, onRefresh }: { session: Session; onLogo
   );
 }
 
-function RowActions(props: { c: Customer; can: (p: string) => boolean; history: boolean; onEdit: () => void; onAction: (a: Action) => void; onHistory: () => void }) {
+function RowActions(props: { c: Customer; can: (p: Permission) => boolean; history: boolean; onEdit: () => void; onAction: (a: Action) => void; onHistory: () => void }) {
   const { t } = useT();
   const { c, can } = props;
   // Inativar fica sempre por último (é a ação destrutiva da linha).
@@ -655,21 +749,22 @@ function SkeletonRows() {
 }
 
 /** Versão e build no canto: o que está rodando, de qual commit e em qual ambiente. */
-function VersionBadge() {
+function VersionBadge({ inline = false }: { inline?: boolean }) {
   const { t, locale } = useT();
   const [v, setV] = useState<{ version: string; commit: string; builtAt: string; environment: string } | null>(null);
   useEffect(() => {
     api.version().then(setV).catch(() => {});
   }, []);
   const mismatch = v && v.version !== __APP_VERSION__;
+  const Tag = inline ? 'p' : 'footer';
   return (
-    <footer
-      className="code mx-auto w-full max-w-[1240px] px-4 pt-6 pb-5 text-[11.5px] text-ink-3 sm:px-6"
+    <Tag
+      className={inline ? 'code login-version text-[11.5px] text-ink-2' : 'code mx-auto w-full max-w-[1240px] px-4 pt-6 pb-5 text-[11.5px] text-ink-3 sm:px-6'}
       title={v ? t('version.title', { api: v.version, commit: v.commit, built: new Date(v.builtAt).toLocaleString(locale) }) : undefined}
     >
       v{__APP_VERSION__}
       {v && <> · {v.commit} · {v.environment === 'production' ? 'prod' : v.environment}</>}
       {mismatch && <span className="ml-1 text-warn">· {t('version.stale')}</span>}
-    </footer>
+    </Tag>
   );
 }

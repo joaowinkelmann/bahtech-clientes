@@ -26,6 +26,7 @@ export const CustomerBody = t.Object({
   name: t.String({ maxLength: 200 }),
   cpf: t.String({ maxLength: 14 }),
   phone: t.String({ maxLength: 20 }),
+  email: t.Optional(t.Nullable(t.String({ maxLength: 254 }))),
   address: AddressBody,
 });
 

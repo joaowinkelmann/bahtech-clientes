@@ -10,7 +10,7 @@ import { STATUS_LABEL } from '../Domain/CustomerStatus';
 const csvCell = (v: string) => `"${(/^[=+\-@\t\r]/.test(v) ? `'${v}` : v).replace(/"/g, '""')}"`;
 import { CustomerStatus } from '../Domain/CustomerStatus';
 
-const StatusQuery = t.Optional(t.Union(Object.values(CustomerStatus).map((s) => t.Literal(s))));
+const StatusQuery = t.Optional(t.Enum(CustomerStatus));
 
 export const customerRoutes = (c: Container) =>
   new Elysia({ prefix: '/api' })
@@ -87,10 +87,10 @@ export const customerRoutes = (c: Container) =>
       ({ me, meta, params, body }) => c.customers.changeStatus(me, params.id, body.action, body.reason ?? null, meta),
       {
         body: t.Object({
-          action: t.Union([t.Literal('activate'), t.Literal('suspend'), t.Literal('inactivate'), t.Literal('reactivate')]),
+          action: t.Union([t.Literal('activate'), t.Literal('suspend'), t.Literal('inactivate')]),
           reason: t.Optional(t.Nullable(t.String({ maxLength: 280 }))),
         }),
-        detail: { tags: ['Clientes'], summary: 'Ativar, suspender, inativar ou reativar' },
+        detail: { tags: ['Clientes'], summary: 'Ativar, suspender ou inativar' },
       },
     )
     .delete(

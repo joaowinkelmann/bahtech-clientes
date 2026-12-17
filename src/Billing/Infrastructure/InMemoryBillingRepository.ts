@@ -9,4 +9,11 @@ export class InMemoryBillingRepository implements BillingRepository {
   async findPayment(id: string) { return this.payments.get(id) ?? null; }
   async findPaymentByOrder(o: string) { return [...this.payments.values()].find((p) => p.providerOrderId === o) ?? null; }
   async listPayments(limit: number) { return [...this.payments.values()].sort((a, b) => +b.createdAt - +a.createdAt).slice(0, limit); }
+  async listApprovedPayments(start: Date, end: Date) {
+    return [...this.payments.values()].flatMap(({ status, provider, approvedAt, amountCents }) =>
+      status === 'approved' && provider !== 'fake' && approvedAt && approvedAt >= start && approvedAt < end
+        ? [{ approvedAt, amountCents }]
+        : [],
+    );
+  }
 }

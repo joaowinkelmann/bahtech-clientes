@@ -24,6 +24,13 @@ beforeEach(async () => {
 const root: Actor = { id: 'superadmin', name: 'root', role: Role.SuperAdmin };
 
 describe('AuthService', () => {
+  it('separa os logins da plataforma e da carteira de clientes', async () => {
+    await userSvc.create(root, { username: 'ana', name: 'Ana', password: 'senha-forte-123', role: Role.Admin });
+    await expect(auth.login('root', SUPER.password, null, 'workspace')).rejects.toThrow();
+    await expect(auth.login('ana', 'senha-forte-123', null, 'platform')).rejects.toThrow();
+    expect((await auth.login('root', SUPER.password, null, 'platform')).role).toBe(Role.SuperAdmin);
+    expect((await auth.login('ana', 'senha-forte-123', null, 'workspace')).role).toBe(Role.Admin);
+  });
   it('superadmin do .env entra e não existe no banco', async () => {
     const a = await auth.login('root', SUPER.password);
     expect(a.role).toBe(Role.SuperAdmin);

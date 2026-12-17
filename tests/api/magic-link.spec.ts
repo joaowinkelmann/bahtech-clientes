@@ -20,7 +20,7 @@ beforeAll(async () => {
 
 describe('Login por link mágico (API)', () => {
   it('anuncia a opção', async () => {
-    expect((await api.call('GET', '/api/auth/options')).json).toEqual({ magicLink: true });
+    expect((await api.call('GET', '/api/auth/options')).json).toEqual({ magicLink: true, trialSignup: false });
   });
 
   it('usuário cadastra o próprio e-mail; superadmin não pode', async () => {

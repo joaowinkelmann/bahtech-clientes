@@ -1,4 +1,4 @@
-import { desc, eq } from 'drizzle-orm';
+import { and, desc, eq, gte, lt, ne } from 'drizzle-orm';
 import type { Db } from '../../Shared/Infrastructure/Database';
 import { billingSettings, payments } from '../../Shared/Infrastructure/Schema';
 import { DEFAULT_SETTINGS, validateSettings, type BillingRepository, type BillingSettings, type PaidPlan, type Payment } from '../Domain/Billing';
@@ -46,4 +46,11 @@ export class DrizzleBillingRepository implements BillingRepository {
   async listPayments(limit: number) {
     return (await this.db.select().from(payments).orderBy(desc(payments.createdAt)).limit(limit)).map(toPayment);
   }
+
+  async listApprovedPayments(start: Date, end: Date) {
+    const rows = await this.db.select({ approvedAt: payments.approvedAt, amountCents: payments.amountCents })
+      .from(payments).where(and(eq(payments.status, 'approved'), ne(payments.provider, 'fake'), gte(payments.approvedAt, start), lt(payments.approvedAt, end)));
+    return rows.flatMap(({ approvedAt, amountCents }) => approvedAt ? [{ approvedAt, amountCents }] : []);
+  }
+
 }

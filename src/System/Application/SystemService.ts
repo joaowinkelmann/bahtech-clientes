@@ -20,8 +20,9 @@ export class SystemService {
     authorize(actor, 'system:read');
     const [container, databases] = await Promise.all([this.probes.container(), this.probes.databases()]);
     const down = databases.filter((d) => !d.up).length;
+    const status: 'ok' | 'down' | 'degraded' = down === 0 ? 'ok' : databases[0] && !databases[0].up ? 'down' : 'degraded';
     return {
-      status: down === 0 ? 'ok' : databases[0] && !databases[0].up ? 'down' : 'degraded',
+      status,
       app: { ...this.info, bun: Bun.version, pid: process.pid, hostname: process.env.HOSTNAME ?? 'local' },
       container,
       databases,

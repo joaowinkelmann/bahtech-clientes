@@ -18,6 +18,10 @@ import type { MagicLinkStore } from './Identity/Domain/MagicLink';
 import type { UserRepository } from './Identity/Domain/User';
 import { AvatarService } from './Identity/Application/AvatarService';
 import { MagicLinkService } from './Identity/Application/MagicLinkService';
+import { TrialSignupService } from './Identity/Application/TrialSignupService';
+import type { TrialSignupStore } from './Identity/Domain/TrialSignup';
+import { InMemoryTrialSignupStore } from './Identity/Infrastructure/InMemoryTrialSignupStore';
+import { DrizzleTrialSignupStore } from './Identity/Infrastructure/DrizzleTrialSignupStore';
 import { InMemoryMagicLinkStore } from './Identity/Infrastructure/InMemoryMagicLinkStore';
 import { DrizzleMagicLinkStore } from './Identity/Infrastructure/DrizzleMagicLinkStore';
 import { EmailOutbox } from './Messaging/Application/EmailOutbox';
@@ -62,6 +66,7 @@ export interface Container {
   avatars: AvatarService;
   outbox: EmailOutbox;
   magicLinks: MagicLinkService;
+  trialSignup: TrialSignupService;
   access: AccessService;
   gateway: PaymentGateway;
   system: SystemService;
@@ -71,7 +76,7 @@ export interface Container {
 }
 
 /** Composition root: liga portas a adaptadores conforme PERSISTENCE. */
-export async function buildContainer(config: Config, overrides: { cep?: CepLookup; mailer?: Mailer } = {}): Promise<Container> {
+export async function buildContainer(config: Config, overrides: { cep?: CepLookup; mailer?: Mailer; now?: () => Date } = {}): Promise<Container> {
   const metrics = new RequestMetrics();
   // flagd: flags como código (flags/flags.flagd.json), versionadas no git e entregues pelo sidecar.
   const flagProvider = () =>
@@ -93,28 +98,35 @@ export async function buildContainer(config: Config, overrides: { cep?: CepLooku
       : new DisabledMailer());
   const magic = (users: UserRepository, store: MagicLinkStore, outbox: EmailOutbox, audit: AuditLog, auth: AuthService) =>
     new MagicLinkService(users, store, outbox, audit, (id) => auth.resolve(id), { publicUrl: config.publicUrl, minutes: config.mail.magicLinkMinutes });
+  const trialSignup = (users: UserRepository, store: TrialSignupStore, outbox: EmailOutbox, audit: AuditLog, billing: BillingService, auth: AuthService) =>
+    new TrialSignupService(users, store, outbox, audit, {
+      publicUrl: config.publicUrl, minutes: config.mail.magicLinkMinutes, reservedUsername: auth.superAdminUsername,
+      policy: () => config.mail.provider === 'disabled' ? Promise.resolve(null) : billing.publicTrial(),
+    });
   if (config.persistence === 'memory') {
     const audit = new InMemoryAuditLog();
     const userRepo = new InMemoryUserRepository();
-    const auth = await AuthService.create(userRepo, audit, { superAdmin: config.superAdmin });
+    const auth = await AuthService.create(userRepo, audit, { superAdmin: config.superAdmin, now: overrides.now });
     const billing = new BillingService(new InMemoryBillingRepository(), userRepo, gateway, audit);
     const flags = new FlagService(new InMemoryFlagStore(), audit, flagProvider());
     const mfa = await buildMfa(new InMemoryMfaStore(), audit, config);
     const access = new AccessService(new InMemoryAccessStore(), audit, { resolveActor: (id) => auth.resolve(id) });
     const outbox = new EmailOutbox(new InMemoryOutboxStore(), mailer);
+    const customers = new CustomerService(new InMemoryCustomerRepository(), audit);
     return {
       access,
       mfa,
       avatars: new AvatarService(new InMemoryAvatarStore(), audit),
       outbox,
       magicLinks: magic(userRepo, new InMemoryMagicLinkStore(), outbox, audit, auth),
+      trialSignup: trialSignup(userRepo, new InMemoryTrialSignupStore(userRepo), outbox, audit, billing, auth),
       billing,
       gateway,
       config,
       audit,
       cep,
       auth,
-      customers: new CustomerService(new InMemoryCustomerRepository(), audit),
+      customers,
       flags,
       metrics,
       system: new SystemService({ container: () => cgroup.sample(), databases: async () => [] }, metrics, info),
@@ -126,7 +138,7 @@ export async function buildContainer(config: Config, overrides: { cep?: CepLooku
   const { db, pool } = createDb(config.databaseUrl);
   const audit = new DrizzleAuditLog(db);
   const userRepo = new DrizzleUserRepository(db);
-  const auth = await AuthService.create(userRepo, audit, { superAdmin: config.superAdmin });
+  const auth = await AuthService.create(userRepo, audit, { superAdmin: config.superAdmin, now: overrides.now });
   const pg = new PostgresProbe(config.databaseUrl, config.replicaUrls);
   const billing = new BillingService(new DrizzleBillingRepository(db), userRepo, gateway, audit);
   const flags = new FlagService(new DrizzleFlagStore(db), audit, flagProvider());
@@ -134,6 +146,7 @@ export async function buildContainer(config: Config, overrides: { cep?: CepLooku
   const stopBus = await startPostgresFlagBus(config.databaseUrl, flags, (payload) => pool.query('SELECT pg_notify($1, $2)', ['bahtech_flags', payload]));
   const access = new AccessService(new DrizzleAccessStore(db), audit, { resolveActor: (id) => auth.resolve(id) });
   const outbox = new EmailOutbox(new DrizzleOutboxStore(db), mailer);
+  const customers = new CustomerService(new DrizzleCustomerRepository(db), audit);
   if (config.mail.provider !== 'disabled') outbox.start();
   return {
     access,
@@ -141,6 +154,7 @@ export async function buildContainer(config: Config, overrides: { cep?: CepLooku
     avatars: new AvatarService(new DrizzleAvatarStore(db), audit),
     outbox,
     magicLinks: magic(userRepo, new DrizzleMagicLinkStore(db), outbox, audit, auth),
+    trialSignup: trialSignup(userRepo, new DrizzleTrialSignupStore(db), outbox, audit, billing, auth),
     billing,
     gateway,
     config,
@@ -150,7 +164,7 @@ export async function buildContainer(config: Config, overrides: { cep?: CepLooku
     audit,
     cep,
     auth,
-    customers: new CustomerService(new DrizzleCustomerRepository(db), audit),
+    customers,
     users: new UserService(userRepo, audit, { reserved: [config.superAdmin.username], trialPolicy: () => billing.signupTrial(), onEntitlementChange: () => flags.emit(null) }),
     ping: async () => (await pool.query('SELECT 1')).rowCount === 1,
     close: async () => {

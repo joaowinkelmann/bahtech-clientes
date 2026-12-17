@@ -25,6 +25,19 @@ beforeEach(() => {
 });
 
 describe('CustomerService', () => {
+  it('isola clientes, CPF e histórico por ambiente e bloqueia escrita na avaliação expirada', async () => {
+    const first = { ...admin, workspace: 'first' };
+    const second = { ...admin, workspace: 'second' };
+    const a = await svc.register(first, validInput);
+    const b = await svc.register(second, validInput);
+    expect((await svc.list(first, {})).items.map((item) => item.id)).toEqual([a.id]);
+    expect((await svc.list(admin, {})).items).toEqual([]);
+    await expect(svc.get(first, b.id)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(svc.history(first, b.id)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(svc.update({ ...first, readOnly: true }, a.id, validInput)).rejects.toBeInstanceOf(ForbiddenError);
+    expect((await svc.get({ ...first, readOnly: true }, a.id)).id).toBe(a.id);
+  });
+
   it('moderador cadastra e a auditoria registra o depois', async () => {
     const view = await svc.register(mod, validInput, { via: 'web' });
     expect(view.id).toBe('c1');
@@ -138,14 +151,12 @@ describe('eventos de auditoria de status', () => {
     await svc.changeStatus(mod, 'c1', 'activate');
     await svc.changeStatus(mod, 'c1', 'suspend', 'Atraso no pagamento');
     await svc.changeStatus(admin, 'c1', 'inactivate', 'Encerrou contrato');
-    await svc.changeStatus(admin, 'c1', 'reactivate');
     const actions = (await audit.list({ entityId: 'c1' })).map((e) => e.action);
     expect(actions).toEqual([
       'customer.created',
       'customer.activated',
       'customer.suspended',
       'customer.inactivated',
-      'customer.reactivated',
     ]);
   });
 });

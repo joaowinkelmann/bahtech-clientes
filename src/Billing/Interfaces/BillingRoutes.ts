@@ -60,6 +60,9 @@ export const billingAdminRoutes = (c: Container) =>
       detail: { tags: ['Console'], summary: 'Free trial e preços (centavos)' },
     })
     .get('/payments', async ({ actor }) => (await c.billing.payments(actor!)).map(ser), { detail: { tags: ['Console'] } })
+    .get('/cash-flow', ({ actor, query }) => c.billing.cashFlow(actor!, query.month), {
+      query: t.Object({ month: t.String({ maxLength: 7 }) }), detail: { tags: ['Console'], summary: 'Entradas aprovadas por dia (UTC)' },
+    })
     .post('/trials', async ({ actor, body }) => {
       await c.billing.grantTrial(actor!, body.userId, body.plan, body.days);
       return { ok: true };

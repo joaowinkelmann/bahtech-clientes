@@ -5,7 +5,7 @@ import { digits, maskCep, maskCpf, maskPhone } from '../lib/masks';
 import { useT, type MessageKey } from '../i18n';
 import { Dialog, Field } from './ui';
 
-const empty = { name: '', cpf: '', phone: '', cep: '', city: '', state: '', street: '', district: '', number: '', complement: '' };
+const empty = { name: '', cpf: '', phone: '', email: '', cep: '', city: '', state: '', street: '', district: '', number: '', complement: '' };
 type Form = typeof empty;
 
 function fromCustomer(c: Customer): Form {
@@ -13,6 +13,7 @@ function fromCustomer(c: Customer): Form {
     name: c.name,
     cpf: c.cpf,
     phone: c.phone,
+    email: c.email ?? '',
     cep: c.address.cep,
     city: c.address.city,
     state: c.address.state,
@@ -59,7 +60,7 @@ export function CustomerForm(props: { open: boolean; editing: Customer | null; o
 
   const set = (k: keyof Form) => (v: string) => {
     setF((s) => ({ ...s, [k]: v }));
-    const key = ['name', 'cpf', 'phone'].includes(k) ? k : `address.${k}`;
+    const key = ['name', 'cpf', 'phone', 'email'].includes(k) ? k : `address.${k}`;
     if (errors[key]) setErrors(({ [key]: _, ...rest }) => rest);
   };
 
@@ -96,6 +97,7 @@ export function CustomerForm(props: { open: boolean; editing: Customer | null; o
       name: f.name,
       cpf: f.cpf,
       phone: f.phone,
+      email: f.email.trim() || null,
       address: { cep: f.cep, city: f.city, state: f.state, street: f.street, district: f.district, number: f.number, complement: f.complement || null },
     };
     try {
@@ -156,6 +158,9 @@ export function CustomerForm(props: { open: boolean; editing: Customer | null; o
         </Field>
         <Field label={t('form.phone')} error={errors.phone} className="sm:col-span-3">
           {input('phone', 'phone', { inputMode: 'tel', placeholder: '(51) 90000-0000', className: 'input num' }, maskPhone)}
+        </Field>
+        <Field label={t('login.email')} error={errors.email} className="sm:col-span-6">
+          {input('email', 'email', { type: 'email', autoComplete: 'email', maxLength: 254 })}
         </Field>
 
         <div className="mt-1 border-t border-line pt-4 sm:col-span-6">

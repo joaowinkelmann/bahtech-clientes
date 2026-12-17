@@ -83,29 +83,67 @@ jobs:
       contents: write
     outputs:
       version: ${{ steps.v.outputs.version }}
+      commit: ${{ steps.v.outputs.commit }}
     steps:
       - uses: actions/checkout@v6
         with: { fetch-depth: 0 }
-      - name: Calcular versão (todo deploy gera pelo menos um patch)
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version-file: package.json }
+      - name: Preparar versão e atualizar package.json
         id: v
         run: |
-          # Commit já tagueado (ex.: v0.1.0 inicial ou re-execução): reaproveita a versão.
+          git fetch origin main --tags
+          main=$(git rev-parse FETCH_HEAD)
+          source=$(git rev-parse HEAD)
+          if [ "$main" != "$source" ]; then
+            # Em uma reexecução, reaproveita o commit de release já publicado pelo job.
+            if [ "$(git show -s --format=%P "$main")" = "$source" ] &&
+               git show -s --format=%s "$main" | grep -qE '^chore\(release\): v[0-9]+\.[0-9]+\.[0-9]+$' &&
+               [ -n "$(git tag --points-at "$main" --list 'v*')" ]; then
+              git checkout --detach "$main"
+            else
+              echo '::error::A main avançou desde o push que iniciou esta execução.'
+              exit 1
+            fi
+          fi
+
           here=$(git tag --points-at HEAD --list 'v*' | sort -V | tail -n1)
-          if [ -n "$here" ]; then echo "version=${here#v}" >> "$GITHUB_OUTPUT"; echo "new=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ -n "$here" ]; then
+            [[ "$here" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            echo "version=${here#v}" >> "$GITHUB_OUTPUT"
+            echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+            echo "new=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           last=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || echo v0.0.0)
+          [[ "$last" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           IFS=. read -r MA MI PA <<<"${last#v}"
           log=$(git log --format='%s%n%b' "${last}..HEAD" 2>/dev/null || git log --format='%s%n%b')
           # Conventional commits: quebra → major, feat → minor, qualquer outra coisa → patch.
           if echo "$log" | grep -qE '^[a-z]+(\(.+\))?!:|^BREAKING CHANGE'; then MA=$((MA+1)); MI=0; PA=0
           elif echo "$log" | grep -qE '^feat(\(.+\))?:'; then MI=$((MI+1)); PA=0
           else PA=$((PA+1)); fi
-          echo "version=$MA.$MI.$PA" >> "$GITHUB_OUTPUT"
+          version="$MA.$MI.$PA"
+          bun -e '
+            const manifest = Bun.file("package.json");
+            const original = await manifest.text();
+            const pkg = JSON.parse(original);
+            const newline = original.includes("\r\n") ? "\r\n" : "\n";
+            pkg.version = process.argv[1];
+            await Bun.write(manifest, JSON.stringify(pkg, null, 2).replaceAll("\n", newline) + newline);
+          ' "$version"
+          if ! git diff --quiet -- package.json; then
+            git add package.json
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "chore(release): v$version"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "new=true" >> "$GITHUB_OUTPUT"
       - name: Build da imagem
         run: |
           docker build -t bahtech-clientes:${{ steps.v.outputs.version }} \
             --build-arg APP_VERSION=${{ steps.v.outputs.version }} \
-            --build-arg GIT_SHA=${{ github.sha }} \
+            --build-arg GIT_SHA=${{ steps.v.outputs.commit }} \
             --build-arg BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ) .
       - name: Scan da imagem (Trivy)
         uses: aquasecurity/trivy-action@v0.36.0
@@ -125,7 +163,10 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           v="v${{ steps.v.outputs.version }}"
-          if [ "${{ steps.v.outputs.new }}" = "true" ]; then git tag "$v" && git push origin "$v"; fi
+          if [ "${{ steps.v.outputs.new }}" = "true" ]; then
+            git tag "$v"
+            git push --atomic origin HEAD:refs/heads/main "refs/tags/$v"
+          fi
           gh release view "$v" >/dev/null 2>&1 || gh release create "$v" sbom.cdx.json --generate-notes
 
   deploy:
@@ -139,14 +180,16 @@ jobs:
     concurrency: { group: production, cancel-in-progress: false }
     steps:
       - uses: actions/checkout@v6
-        with: { persist-credentials: false }
+        with:
+          ref: ${{ needs.release.outputs.commit }}
+          persist-credentials: false
       - name: Sincronizar arquivos (o .env do servidor nunca sai de lá)
         run: rsync -a --delete ./ ~/projects/bahtech-app/ --exclude .git --exclude .github --exclude node_modules --exclude dist --exclude .env
       - name: Subir com rollback automático
         working-directory: /home/ubuntu/projects/bahtech-app
         env:
           APP_VERSION: ${{ needs.release.outputs.version }}
-          GIT_SHA: ${{ github.sha }}
+          GIT_SHA: ${{ needs.release.outputs.commit }}
         run: bash .scripts/run.sh
       - name: Conferir no endereço público
         run: curl -fsS https://joaowinkelmann.com/bahtech/api/version

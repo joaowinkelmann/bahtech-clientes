@@ -59,7 +59,7 @@ export class FlagService {
       key,
       description: FLAGS[key].description,
       defaultEnabled: FLAGS[key].defaultEnabled,
-      minPlan: FLAGS[key].minPlan as string | null,
+      minPlan: FLAGS[key].minPlan,
       provider: this.providerName,
       editable: this.editable,
       overrides: overrides.filter((o) => o.key === key).map(({ userId, enabled }) => ({ userId, enabled })),

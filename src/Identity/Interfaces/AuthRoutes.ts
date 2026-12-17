@@ -3,7 +3,7 @@ import QRCode from 'qrcode';
 import { clientIp } from '../../Shared/Interfaces/Http';
 import type { Actor } from '../Domain/Role';
 import type { Container } from '../../container';
-import { permissionsOf, ROLE_LABEL } from '../Domain/Role';
+import { actorCan, permissionsOf, ROLE_LABEL } from '../Domain/Role';
 import { authPlugin, SESSION_COOKIE } from './AuthPlugin';
 
 /** Janela fixa por IP, complementa o bloqueio por usuário do AuthService. */
@@ -26,7 +26,7 @@ class IpLimiter {
 const sessionView = async (c: Container, actor: Actor) => ({
   actor,
   roleLabel: ROLE_LABEL[actor.role],
-  permissions: permissionsOf(actor.role),
+  permissions: permissionsOf(actor.role).filter((permission) => actorCan(actor, permission)),
   plan: actor.plan ?? 'FREE',
   flags: await c.flags.evaluate(actor),
   avatar: await c.avatars.urlOf(actor.id, c.config.basePath),
@@ -58,7 +58,7 @@ export const authRoutes = (c: Container, ipLimiter = new IpLimiter(Number(proces
           set.status = 429;
           return { error: 'Muitas tentativas. Aguarde um minuto.' };
         }
-        const actor = await c.auth.login(body.username, body.password, ip);
+        const actor = await c.auth.login(body.username, body.password, ip, body.portal ?? 'workspace');
         if (await c.mfa.isEnabled(actor.id)) {
           // Senha certa, falta o segundo fator: devolve um desafio de 5 min que não serve como sessão.
           const challenge = await jwt.sign({ sub: actor.id, typ: 'mfa', exp: Math.floor(Date.now() / 1000) + 300 });
@@ -71,6 +71,7 @@ export const authRoutes = (c: Container, ipLimiter = new IpLimiter(Number(proces
           username: t.String({ maxLength: 64 }),
           password: t.String({ maxLength: 256 }),
           issueToken: t.Optional(t.Boolean()),
+          portal: t.Optional(t.Union([t.Literal('workspace'), t.Literal('platform')])),
         }),
         detail: { tags: ['Auth'], summary: 'Login (cookie httpOnly; issueToken=true devolve Bearer para API/MCP)' },
       },
@@ -120,7 +121,7 @@ export const authRoutes = (c: Container, ipLimiter = new IpLimiter(Number(proces
       await c.mfa.disable(actor, body.code);
       return { ok: true };
     }, { body: t.Object({ code: t.String({ maxLength: 32 }) }), detail: { tags: ['Auth'] } })
-    .get('/options', () => ({ magicLink: c.config.mail.provider !== 'disabled' }), {
+    .get('/options', async () => ({ magicLink: c.config.mail.provider !== 'disabled', trialSignup: await c.trialSignup.available() }), {
       detail: { tags: ['Auth'], summary: 'Formas de entrar disponíveis (o link por e-mail some sem provedor de e-mail)' },
     })
     .post(
@@ -157,6 +158,29 @@ export const authRoutes = (c: Container, ipLimiter = new IpLimiter(Number(proces
         detail: { tags: ['Auth'], summary: 'Troca o token do link por uma sessão (POST, para scanners de link não gastarem o token)' },
       },
     )
+    .post('/trial', async ({ body, request, server, set }) => {
+      if (!ipLimiter.allow(`trial:${clientIp(c, request, server) ?? 'unknown'}`)) {
+        set.status = 429;
+        return { error: 'Muitas tentativas. Aguarde um minuto.' };
+      }
+      await c.trialSignup.request(body.email);
+      set.status = 202;
+      return { ok: true };
+    }, { body: t.Object({ email: t.String({ maxLength: 254 }) }) })
+    .post('/trial/complete', async ({ body, request, server, set, startSession }) => {
+      if (!ipLimiter.allow(`trial-complete:${clientIp(c, request, server) ?? 'unknown'}`)) {
+        set.status = 429;
+        return { error: 'Muitas tentativas. Aguarde um minuto.' };
+      }
+      const { token, ...input } = body;
+      const user = await c.trialSignup.complete(token, input);
+      const actor = await c.auth.resolve(user.id);
+      if (!actor) {
+        set.status = 401;
+        return { error: 'Conta indisponível' };
+      }
+      return startSession(actor);
+    }, { body: t.Object({ token: t.String({ maxLength: 64 }), username: t.String({ maxLength: 32 }), name: t.String({ maxLength: 80 }), password: t.Optional(t.String({ maxLength: 256 })) }) })
     .post('/logout', ({ cookie, set }) => {
       set.headers['Clear-Site-Data'] = '"cache"';
       cookie[SESSION_COOKIE].set({ value: '', path: c.config.basePath || '/', maxAge: 0, httpOnly: true, sameSite: 'strict', secure: c.config.isProd });

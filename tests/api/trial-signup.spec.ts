@@ -1,0 +1,30 @@
+import { expect, it } from 'bun:test';
+import { MemoryMailer } from '../../src/Messaging/Infrastructure/Mailers';
+import { customerBody, setup, SUPER } from './helpers';
+
+it('abre uma avaliação isolada por e-mail e bloqueia mutações depois que ela expira', async () => {
+  const mailer = new MemoryMailer();
+  let now = new Date();
+  const { c, call, login } = await setup({ mailer, now: () => now });
+  const root = await login(SUPER.username, SUPER.password);
+  await call('POST', '/api/customers', { token: root, body: customerBody });
+  expect((await call('PUT', '/api/admin/billing/settings', { token: root, body: { trial: { enabled: true, plan: 'PRO', days: 14 } } })).status).toBe(200);
+  expect((await call('GET', '/api/auth/options')).json.trialSignup).toBe(true);
+  expect((await call('POST', '/api/auth/trial', { body: { email: 'trial@example.org' } })).status).toBe(202);
+  await c.outbox.drain();
+  const token = mailer.sent.at(-1)?.text.match(/#trial=([\w-]+)/)?.[1];
+  const created = await call('POST', '/api/auth/trial/complete', { body: { token, username: 'trial-user', name: 'Trial User', password: 'senha-forte-12345' } });
+  expect(created.status).toBe(200);
+  expect(created.headers.get('set-cookie')).toContain('HttpOnly');
+  const accountToken = await login('trial-user', 'senha-forte-12345');
+  expect((await call('GET', '/api/customers', { token: accountToken })).json.total).toBe(0);
+  const customer = await call('POST', '/api/customers', { token: accountToken, body: customerBody });
+  expect(customer.status).toBe(201);
+  expect((await call('POST', '/api/auth/trial/complete', { body: { token, username: 'another-user', name: 'Another user' } })).status).toBe(422);
+  const user = await c.auth.resolve(created.json.actor.id);
+  expect(user?.workspace).toBe(created.json.actor.id);
+  now = new Date(+now + 15 * 86_400_000);
+  expect((await c.auth.resolve(created.json.actor.id))?.readOnly).toBe(true);
+  expect((await call('GET', `/api/customers/${customer.json.id}`, { token: accountToken })).status).toBe(200);
+  expect((await call('PUT', `/api/customers/${customer.json.id}`, { token: accountToken, body: customerBody })).status).toBe(403);
+});

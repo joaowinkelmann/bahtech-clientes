@@ -35,7 +35,7 @@ describe('API pública', () => {
 
 describe('Login', () => {
   it('seta cookie httpOnly e SameSite=Strict', async () => {
-    const r = await ctx.call('POST', '/api/auth/login', { body: SUPER });
+    const r = await ctx.call('POST', '/api/auth/login', { body: { ...SUPER, portal: 'platform' } });
     const cookie = r.headers.get('set-cookie')!;
     expect(cookie).toContain('HttpOnly');
     expect(cookie).toMatch(/SameSite=Strict/i);
@@ -103,6 +103,7 @@ describe('Fluxo de clientes', () => {
     expect((await ctx.call('POST', `/api/customers/${id}/status`, { token: mod, body: { action: 'inactivate', reason: 'Duplicado' } })).status).toBe(403);
     const r = await ctx.call('POST', `/api/customers/${id}/status`, { token: admin, body: { action: 'inactivate', reason: 'Duplicado' } });
     expect(r.json.status).toBe('INACTIVE');
+    expect((await ctx.call('POST', `/api/customers/${id}/status`, { token: admin, body: { action: 'reactivate' } })).status).toBe(422);
     expect((await ctx.call('GET', '/api/customers', { token: admin })).json.total).toBe(0);
     expect((await ctx.call('GET', '/api/customers?includeInactive=true', { token: admin })).json.total).toBe(1);
   });

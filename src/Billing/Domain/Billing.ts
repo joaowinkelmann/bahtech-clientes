@@ -50,6 +50,7 @@ export interface BillingRepository {
   findPaymentByOrder(providerOrderId: string): Promise<Payment | null>;
   findPayment(id: string): Promise<Payment | null>;
   listPayments(limit: number): Promise<Payment[]>;
+  listApprovedPayments(start: Date, end: Date): Promise<{ approvedAt: Date; amountCents: number }[]>;
 }
 
 /** Porta do provedor de pagamento (Mercado Pago em produção, fake em dev/testes). */

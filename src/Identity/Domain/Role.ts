@@ -14,7 +14,6 @@ export type Permission =
   | 'customers:activate'
   | 'customers:suspend'
   | 'customers:inactivate'
-  | 'customers:reactivate'
   | 'customers:anonymize'
   | 'audit:read'
   | 'users:manage'
@@ -29,8 +28,11 @@ export interface Actor {
   role: Role;
   /** Plano da conta (gating de features). Ausente = Free. */
   plan?: import('../../Billing/Domain/Plan').Plan;
+  contractedPlan?: import('../../Billing/Domain/Plan').Plan;
   /** Conta à qual o usuário pertence (o admin que o criou, ou ele mesmo). Base do sorteio de rollout. */
   account?: string;
+  workspace?: string;
+  readOnly?: boolean;
   /** Canal de release da conta. Ausente = padrão. */
   channel?: import('../../Flags/Domain/FeatureFlag').ReleaseChannel;
 }
@@ -44,7 +46,7 @@ const MODERATOR: Permission[] = [
   'customers:activate',
   'customers:suspend',
 ];
-const ADMIN: Permission[] = [...MODERATOR, 'customers:inactivate', 'customers:reactivate', 'audit:read', 'users:manage'];
+const ADMIN: Permission[] = [...MODERATOR, 'customers:inactivate', 'audit:read', 'users:manage'];
 const SUPERADMIN: Permission[] = [...ADMIN, 'customers:anonymize', 'system:read', 'flags:manage', 'plans:manage'];
 
 export const ROLE_PERMISSIONS: Record<Role, ReadonlySet<Permission>> = {
@@ -69,3 +71,6 @@ export const can = (role: Role, p: Permission) => ROLE_PERMISSIONS[role]?.has(p)
 export const canManageRole = (actor: Role, target: Role) => can(actor, 'users:manage') && RANK[actor] > RANK[target];
 
 export const permissionsOf = (role: Role): Permission[] => [...ROLE_PERMISSIONS[role]];
+
+export const actorCan = (actor: Actor, permission: Permission) =>
+  can(actor.role, permission) && (!actor.readOnly || permission === 'customers:read' || permission === 'customers:read_pii' || permission === 'audit:read');

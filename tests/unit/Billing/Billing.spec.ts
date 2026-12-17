@@ -68,6 +68,31 @@ describe('Plano efetivo e trial', () => {
   });
 });
 
+describe('Fluxo de caixa', () => {
+  it('contabiliza pagamentos reais aprovados por data de aprovação e exclui o limite final', async () => {
+    const createdAt = new Date('2026-11-20T12:00:00Z');
+    const base = {
+      accountId: acme.id, plan: Plan.Pro, method: 'pix', amountCents: 4990,
+      status: 'approved', statusDetail: null, provider: 'mercadopago', createdAt, updatedAt: createdAt,
+    } as const;
+    for (const [id, approvedAt, provider] of [
+      ['real', new Date('2026-12-01T09:00:00Z'), 'mercadopago'],
+      ['fake', new Date('2026-12-01T09:00:00Z'), 'fake'],
+      ['next', new Date('2027-01-01T00:00:00Z'), 'mercadopago'],
+    ] as const) {
+      await repo.savePayment({ ...base, id, providerOrderId: id, approvedAt, provider });
+    }
+    await repo.savePayment({ ...base, id: 'pending', providerOrderId: 'pending', approvedAt: null, status: 'pending' });
+
+    expect(await billing.cashFlow(root, '2026-12')).toMatchObject({
+      month: '2026-12', receivedCents: 4990, payments: 1,
+      days: [{ day: '2026-12-01', receivedCents: 4990, payments: 1 }],
+    });
+    await expect(billing.cashFlow(acme, '2026-12')).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(billing.cashFlow(root, '2026-13')).rejects.toBeInstanceOf(DomainError);
+  });
+});
+
 describe('Checkout', () => {
   it('Pix: cria pedido com valor do servidor e só faz upgrade quando o webhook confirma', async () => {
     const r = await billing.checkout(acme, { plan: Plan.Pro, method: 'pix', payerEmail: 'fin@acme.com.br' });

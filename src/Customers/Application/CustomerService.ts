@@ -1,5 +1,5 @@
 import { diff, type AuditChannel, type AuditLog } from '../../Audit/Domain/AuditEntry';
-import { can, type Actor } from '../../Identity/Domain/Role';
+import { can, Role, type Actor } from '../../Identity/Domain/Role';
 import { authorize } from '../../Shared/Domain/Authorize';
 import { ConflictError, ForbiddenError, NotFoundError } from '../../Shared/Domain/DomainError';
 import { Customer, type CustomerInput, type CustomerProps } from '../Domain/Customer';
@@ -11,6 +11,7 @@ export interface CustomerView {
   name: string;
   cpf: string;
   phone: string;
+  email: string | null;
   address: {
     cep: string;
     city: string;
@@ -41,17 +42,16 @@ const ACTION_PERMISSION = {
   activate: 'customers:activate',
   suspend: 'customers:suspend',
   inactivate: 'customers:inactivate',
-  reactivate: 'customers:reactivate',
 } as const;
 
 const ACTION_EVENT = {
   activate: 'customer.activated',
   suspend: 'customer.suspended',
   inactivate: 'customer.inactivated',
-  reactivate: 'customer.reactivated',
 } as const;
 
 const auditable = (p: CustomerProps) => ({ ...p, createdAt: p.createdAt.toISOString(), updatedAt: p.updatedAt.toISOString() });
+const workspaceOf = (actor: Actor) => actor.role === Role.SuperAdmin ? undefined : actor.workspace ?? null;
 
 export class CustomerService {
   constructor(
@@ -67,6 +67,7 @@ export class CustomerService {
       name: s.name,
       cpf: can(actor.role, 'customers:read_pii') ? c.cpf.formatted : c.cpf.masked,
       phone: c.phone.formatted,
+      email: can(actor.role, 'customers:read_pii') ? s.email : null,
       address: {
         cep: c.address.cep.formatted,
         city: s.city,
@@ -88,19 +89,19 @@ export class CustomerService {
     authorize(actor, 'customers:read');
     const cpf = filter.cpf?.replace(/\D/g, '') || undefined;
     if (cpf && !can(actor.role, 'customers:read_pii')) throw new ForbiddenError('Seu perfil não pode buscar por CPF');
-    const page = await this.repo.list({ ...filter, cpf });
+    const page = await this.repo.list({ ...filter, cpf }, workspaceOf(actor));
     return { ...page, items: page.items.map((c) => this.toView(c, actor)) };
   }
 
   async get(actor: Actor, id: string): Promise<CustomerView> {
     authorize(actor, 'customers:read');
-    return this.toView(await this.load(id), actor);
+    return this.toView(await this.load(actor, id), actor);
   }
 
   async register(actor: Actor, input: CustomerInput, meta: RequestMeta = {}): Promise<CustomerView> {
     authorize(actor, 'customers:create');
-    const c = Customer.register(input, { id: this.clock.id(), now: this.clock.now() });
-    await this.ensureCpfFree(c.cpf.value);
+    const c = Customer.register(input, { id: this.clock.id(), now: this.clock.now(), workspace: actor.workspace });
+    await this.ensureCpfFree(c);
     await this.repo.save(c);
     await this.log(actor, 'customer.created', c.id, null, c.toSnapshot(), null, meta);
     return this.toView(c, actor);
@@ -108,10 +109,10 @@ export class CustomerService {
 
   async update(actor: Actor, id: string, input: CustomerInput, meta: RequestMeta = {}): Promise<CustomerView> {
     authorize(actor, 'customers:update');
-    const c = await this.load(id);
+    const c = await this.load(actor, id);
     const before = c.toSnapshot();
     c.update(input, this.clock.now());
-    if (c.cpf.value !== before.cpf) await this.ensureCpfFree(c.cpf.value, id);
+    if (c.cpf.value !== before.cpf) await this.ensureCpfFree(c);
     await this.repo.save(c);
     await this.log(actor, 'customer.updated', id, before, c.toSnapshot(), null, meta);
     return this.toView(c, actor);
@@ -125,7 +126,7 @@ export class CustomerService {
     meta: RequestMeta = {},
   ): Promise<CustomerView> {
     authorize(actor, ACTION_PERMISSION[action]);
-    const c = await this.load(id);
+    const c = await this.load(actor, id);
     const before = c.toSnapshot();
     c.apply(action, reason, this.clock.now());
     await this.repo.save(c);
@@ -136,7 +137,7 @@ export class CustomerService {
   /** LGPD: apaga o cliente e remove dados pessoais da trilha de auditoria. Só superadmin. */
   async anonymize(actor: Actor, id: string, meta: RequestMeta = {}): Promise<void> {
     authorize(actor, 'customers:anonymize');
-    await this.load(id);
+    await this.load(actor, id);
     await this.repo.delete(id);
     await this.audit.redact('customer', id);
     await this.log(actor, 'customer.anonymized', id, null, null, 'Solicitação LGPD', meta);
@@ -144,23 +145,24 @@ export class CustomerService {
 
   async history(actor: Actor, id: string) {
     authorize(actor, 'audit:read');
+    if (actor.role !== Role.SuperAdmin) await this.load(actor, id);
     return this.audit.list({ entityType: 'customer', entityId: id });
   }
 
   async stats(actor: Actor) {
     authorize(actor, 'customers:read');
-    return this.repo.countByStatus();
+    return this.repo.countByStatus(workspaceOf(actor));
   }
 
-  private async load(id: string) {
-    const c = await this.repo.findById(id);
+  private async load(actor: Actor, id: string) {
+    const c = await this.repo.findById(id, workspaceOf(actor));
     if (!c) throw new NotFoundError('Cliente não encontrado');
     return c;
   }
 
-  private async ensureCpfFree(cpf: string, exceptId?: string) {
-    const other = await this.repo.findByCpf(cpf);
-    if (other && other.id !== exceptId) throw new ConflictError('Já existe um cliente com este CPF', 'cpf');
+  private async ensureCpfFree(customer: Customer) {
+    const other = await this.repo.findByCpf(customer.cpf.value, customer.workspace);
+    if (other && other.id !== customer.id) throw new ConflictError('Já existe um cliente com este CPF', 'cpf');
   }
 
   private async log(

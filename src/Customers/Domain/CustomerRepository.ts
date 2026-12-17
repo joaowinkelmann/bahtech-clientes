@@ -20,12 +20,12 @@ export interface Page<T> {
 
 /** Porta do repositório (implementações: Drizzle/Postgres e memória para testes). */
 export interface CustomerRepository {
-  findById(id: string): Promise<Customer | null>;
-  findByCpf(cpf: string): Promise<Customer | null>;
+  findById(id: string, workspace?: string | null): Promise<Customer | null>;
+  findByCpf(cpf: string, workspace?: string | null): Promise<Customer | null>;
   save(customer: Customer): Promise<void>;
   delete(id: string): Promise<void>;
-  list(filter: CustomerFilter): Promise<Page<Customer>>;
-  countByStatus(): Promise<Record<CustomerStatus, number>>;
+  list(filter: CustomerFilter, workspace?: string | null): Promise<Page<Customer>>;
+  countByStatus(workspace?: string | null): Promise<Record<CustomerStatus, number>>;
 }
 
 /** Normaliza nomes para busca: sem acento, minúsculo. */

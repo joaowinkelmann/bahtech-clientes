@@ -1,7 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { Container } from '../../container';
-import { can, type Actor, type Permission } from '../../Identity/Domain/Role';
+import { actorCan, type Actor, type Permission } from '../../Identity/Domain/Role';
 import { toHttpError } from '../../Shared/Interfaces/Http';
 
 const address = z.object({
@@ -13,7 +13,7 @@ const address = z.object({
   number: z.string(),
   complement: z.string().nullish(),
 });
-const customer = { name: z.string(), cpf: z.string(), phone: z.string(), address };
+const customer = { name: z.string(), cpf: z.string(), phone: z.string(), email: z.string().max(254).nullable().optional(), address };
 
 const ok = (data: unknown) => ({
   content: [{ type: 'text' as const, text: JSON.stringify(data, null, 2) }],
@@ -35,7 +35,7 @@ async function run(fn: () => Promise<unknown>) {
  * um Leitor nem enxerga as ferramentas de escrita. Tudo passa pelos mesmos casos de uso
  * da API, então RBAC e auditoria (via = "mcp") são idênticos.
  */
-const READ_PERMS: Permission[] = ['customers:read', 'customers:read_pii', 'audit:read'];
+const READ_PERMS: Permission[] = ['customers:read', 'customers:read_pii', 'audit:read', 'plans:manage'];
 
 /** scopes = escopos do token (API key ou OAuth). Sem customers.write, só ferramentas de leitura. */
 export function createMcpServer(c: Container, actor: Actor, scopes: readonly string[] = ['customers.read', 'customers.write']): McpServer {
@@ -45,7 +45,7 @@ export function createMcpServer(c: Container, actor: Actor, scopes: readonly str
   const tool = (perm: Permission, name: string, def: any, cb: (args: any) => Promise<unknown>) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const scoped = READ_PERMS.includes(perm) ? scopes.includes('customers.read') : scopes.includes('customers.write');
-    if (can(actor.role, perm) && scoped) (server.registerTool as any)(name, def, (args: any) => run(() => cb(args)));
+    if (actorCan(actor, perm) && scoped) (server.registerTool as any)(name, def, (args: any) => run(() => cb(args)));
   };
 
   tool('customers:read', 'buscar_clientes', {
@@ -82,6 +82,12 @@ export function createMcpServer(c: Container, actor: Actor, scopes: readonly str
     annotations: { readOnlyHint: true, openWorldHint: true },
   }, async (a) => (await c.cep.find(a.cep)) ?? { error: 'CEP não encontrado' });
 
+  tool('plans:manage', 'fluxo_caixa', {
+    title: 'Fluxo de caixa da plataforma',
+    inputSchema: { mes: z.string().regex(/^\d{4}-\d{2}$/) },
+    annotations: { readOnlyHint: true },
+  }, ({ mes }) => c.billing.cashFlow(actor, mes));
+
   tool('customers:create', 'cadastrar_cliente', {
     title: 'Cadastrar cliente',
     description: 'Cadastra um cliente (nasce Pendente). Valida CPF, telefone, CEP e UF.',
@@ -98,10 +104,10 @@ export function createMcpServer(c: Container, actor: Actor, scopes: readonly str
   tool('customers:activate', 'alterar_status_cliente', {
     title: 'Alterar status do cliente',
     description:
-      'Ações: activate (Pendente/Suspenso→Ativo), suspend (Ativo→Suspenso, exige motivo), inactivate (→Inativo, exige motivo, só admin), reactivate (Inativo→Ativo, só admin).',
+      'Ações: activate (Pendente→Ativo), suspend (Ativo→Suspenso, exige motivo), inactivate (→Inativo, exige motivo, só admin).',
     inputSchema: {
       id: z.string(),
-      acao: z.enum(['activate', 'suspend', 'inactivate', 'reactivate']),
+      acao: z.enum(['activate', 'suspend', 'inactivate']),
       motivo: z.string().optional(),
     },
     annotations: { destructiveHint: true },
