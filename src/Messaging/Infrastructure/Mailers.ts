@@ -1,4 +1,4 @@
-import type { EmailMessage, Mailer } from '../Domain/Email';
+import { PermanentEmailError, type EmailMessage, type Mailer } from '../Domain/Email';
 
 /** Desenvolvimento e demo: imprime a mensagem no log do container (com o link) em vez de enviar. */
 export class LogMailer implements Mailer {
@@ -23,14 +23,22 @@ export class MemoryMailer implements Mailer {
 export class ResendMailer implements Mailer {
   readonly name = 'resend';
   constructor(private readonly apiKey: string, private readonly from: string, private readonly fetchFn: typeof fetch = fetch) {}
-  async send(m: EmailMessage) {
+  async send(m: EmailMessage, opts: { idempotencyKey?: string } = {}) {
+    const headers: Record<string, string> = { authorization: `Bearer ${this.apiKey}`, 'content-type': 'application/json' };
+    if (opts.idempotencyKey) headers['idempotency-key'] = opts.idempotencyKey;
     const res = await this.fetchFn('https://api.resend.com/emails', {
       method: 'POST',
-      headers: { authorization: `Bearer ${this.apiKey}`, 'content-type': 'application/json' },
+      headers,
       body: JSON.stringify({ from: this.from, to: [m.to], subject: m.subject, text: m.text, html: m.html }),
       signal: AbortSignal.timeout(10_000),
     });
-    if (!res.ok) throw new Error(`Resend ${res.status}: ${(await res.text()).slice(0, 200)}`);
+    if (!res.ok) {
+      const msg = `Resend ${res.status}: ${(await res.text()).slice(0, 200)}`;
+      // 429 e 5xx passam: a fila tenta de novo com backoff. Outros 4xx não mudam tentando de novo.
+      throw res.status >= 400 && res.status < 500 && res.status !== 429 ? new PermanentEmailError(msg) : new Error(msg);
+    }
+    const { id } = (await res.json().catch(() => ({}))) as { id?: string };
+    console.info(JSON.stringify({ msg: 'email enviado', provider: 'resend', id }));
   }
 }
 

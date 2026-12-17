@@ -1,4 +1,4 @@
-import { RETRY_MINUTES, type EmailMessage, type Mailer, type OutboxStore } from '../Domain/Email';
+import { PermanentEmailError, RETRY_MINUTES, type EmailMessage, type Mailer, type OutboxStore } from '../Domain/Email';
 
 export class EmailOutbox {
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -29,13 +29,13 @@ export class EmailOutbox {
     let sent = 0;
     for (const item of await this.store.claim(limit, this.now())) {
       try {
-        await this.mailer.send(item.message);
+        await this.mailer.send(item.message, { idempotencyKey: item.id });
         await this.store.markSent(item.id, this.now());
         sent++;
       } catch (e) {
         const error = (e instanceof Error ? e.message : String(e)).slice(0, 500);
         const wait = RETRY_MINUTES[item.attempts];
-        if (wait === undefined) await this.store.markFailed(item.id, error);
+        if (wait === undefined || e instanceof PermanentEmailError) await this.store.markFailed(item.id, error);
         else await this.store.markRetry(item.id, error, new Date(this.now().getTime() + wait * 60_000));
       }
     }

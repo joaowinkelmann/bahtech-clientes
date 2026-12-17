@@ -9,7 +9,16 @@ export interface EmailMessage {
 /** Porta de envio: um provedor (Resend, SES, SMTP da Cloudflare…) ou o log em desenvolvimento. */
 export interface Mailer {
   readonly name: string;
-  send(msg: EmailMessage): Promise<void>;
+  /** idempotencyKey: o id da fila. Se a resposta se perder e a fila tentar de novo, o provedor não manda duas vezes. */
+  send(msg: EmailMessage, opts?: { idempotencyKey?: string }): Promise<void>;
+}
+
+/** Erro que não melhora tentando de novo (remetente sem domínio verificado, chave errada, e-mail inválido). */
+export class PermanentEmailError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'PermanentEmailError';
+  }
 }
 
 export type OutboxStatus = 'pending' | 'sent' | 'failed';
