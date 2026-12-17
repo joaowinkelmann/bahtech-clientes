@@ -269,6 +269,7 @@ function Login({ platform, onLogin }: { platform: boolean; onLogin: (s: Session)
             ) : (
               <>
                 <h1 className="text-[22px] font-semibold tracking-[-0.02em]">{t(platform ? 'console.title' : 'login.title')}</h1>
+                {!platform && <p className="mt-1 text-ink-2">{mode === 'email' ? t('login.emailSubtitle') : t('login.subtitle')}</p>}
                 <div className="mt-6 grid gap-4">
                   {mode === 'email' ? (
                     <Field label={t('login.email')}>
