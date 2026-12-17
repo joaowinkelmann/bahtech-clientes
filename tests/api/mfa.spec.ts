@@ -7,7 +7,7 @@ let root: string;
 
 beforeAll(async () => {
   api = await setup();
-  root = await api.login(SUPER.username, SUPER.password);
+  root = await api.login(SUPER.email, SUPER.password);
 });
 
 describe('MFA do superadmin (API)', () => {
@@ -42,8 +42,8 @@ describe('MFA do superadmin (API)', () => {
   });
 
   it('admin comum não tem MFA (por enquanto)', async () => {
-    await api.call('POST', '/api/users', { token: root, body: { username: 'adm.mfa', name: 'Adm', password: 'senha-forte-123', role: 'ADMIN' } });
-    const a = await api.login('adm.mfa', 'senha-forte-123');
+    await api.call('POST', '/api/users', { token: root, body: { email: 'adm.mfa@example.test', name: 'Adm', password: 'senha-forte-123', role: 'ADMIN' } });
+    const a = await api.login('adm.mfa@example.test', 'senha-forte-123');
     expect((await api.call('POST', '/api/auth/mfa/enroll', { token: a })).status).toBe(403);
   });
 });

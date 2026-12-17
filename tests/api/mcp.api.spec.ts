@@ -13,9 +13,9 @@ const rpc = (token: string | undefined, method: string, params: unknown = {}) =>
 
 beforeAll(async () => {
   ctx = await setup();
-  root = await ctx.login(SUPER.username, SUPER.password);
-  await ctx.call('POST', '/api/users', { token: root, body: { username: 'vic', name: 'Vic', password: 'senha-forte-123', role: 'VIEWER', plan: 'ENTERPRISE' } });
-  viewer = await ctx.login('vic', 'senha-forte-123');
+  root = await ctx.login(SUPER.email, SUPER.password);
+  await ctx.call('POST', '/api/users', { token: root, body: { email: 'vic@example.test', name: 'Vic', password: 'senha-forte-123', role: 'VIEWER', plan: 'ENTERPRISE' } });
+  viewer = await ctx.login('vic@example.test', 'senha-forte-123');
 });
 
 describe('MCP', () => {

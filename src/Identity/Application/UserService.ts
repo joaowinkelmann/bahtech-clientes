@@ -4,10 +4,10 @@ import { isPlan, Plan } from '../../Billing/Domain/Plan';
 import { authorize } from '../../Shared/Domain/Authorize';
 import { collect, ConflictError, DomainError, ForbiddenError, NotFoundError } from '../../Shared/Domain/DomainError';
 import { canManageRole, Role, type Actor } from '../Domain/Role';
-import { toUserView, validateEmail, validatePassword, validateUsername, type UserRepository, type UserView } from '../Domain/User';
+import { toUserView, validateEmail, validatePassword, type UserRepository, type UserView } from '../Domain/User';
 
 export interface CreateUserInput {
-  username: string;
+  email: string;
   name: string;
   password: string;
   role: Role;
@@ -28,7 +28,7 @@ export class UserService {
       .filter((user) => actor.role === Role.SuperAdmin || (actor.workspace
         ? user.id === actor.workspace || user.createdBy === actor.workspace
         : !user.selfService && user.createdBy === actor.id))
-      .map(toUserView).sort((a, b) => a.username.localeCompare(b.username));
+      .map(toUserView).sort((a, b) => a.email.localeCompare(b.email));
   }
 
   async create(actor: Actor, input: CreateUserInput): Promise<UserView> {
@@ -37,7 +37,7 @@ export class UserService {
       throw new ForbiddenError('Você não pode criar usuários com este papel');
     }
     const v = collect({
-      username: () => validateUsername(input.username),
+      email: () => validateEmail(input.email),
       name: () => {
         const n = (input.name ?? '').trim();
         if (n.length < 2) throw new DomainError('Nome é obrigatório', 'name');
@@ -45,17 +45,17 @@ export class UserService {
       },
       password: () => validatePassword(input.password),
     });
-    if (this.opts.reserved?.map((r) => r.toLowerCase()).includes(v.username)) {
-      throw new DomainError('Este usuário é reservado', 'username');
+    if (this.opts.reserved?.map((r) => r.toLowerCase()).includes(v.email)) {
+      throw new DomainError('Este e-mail é reservado', 'email');
     }
-    if (await this.users.findByUsername(v.username)) throw new ConflictError('Usuário já existe', 'username');
+    if (await this.users.findByEmail(v.email)) throw new ConflictError('E-mail já usado por outro usuário', 'email');
     // Superadmin cria contas (com trial automático, se configurado); as demais criações herdam a assinatura da conta.
     const root = actor.role === Role.SuperAdmin;
     const creator = root ? null : await this.users.findById(actor.id);
     const trial = root && input.role === Role.Admin && this.opts.trialPolicy ? await this.opts.trialPolicy() : null;
     const record = {
       id: crypto.randomUUID(),
-      username: v.username,
+      email: v.email,
       name: v.name,
       role: input.role,
       plan: root ? (input.plan && isPlan(input.plan) ? input.plan : Plan.Free) : (creator?.plan ?? Plan.Free),
@@ -74,16 +74,15 @@ export class UserService {
     return view;
   }
 
-  /** E-mail do próprio usuário (para o link mágico). null remove. O superadmin não tem e-mail: entra só pela senha do .env. */
-  async setOwnEmail(actor: Actor, raw: string | null): Promise<string | null> {
+  /** Altera o endereço usado para entrar com senha ou link mágico. */
+  async setOwnEmail(actor: Actor, raw: string): Promise<string> {
     if (actor.role === Role.SuperAdmin) throw new ForbiddenError('O superadmin entra só com a senha do .env');
     const user = await this.users.findById(actor.id);
     if (!user) throw new NotFoundError('Usuário não encontrado');
-    const email = raw === null || raw.trim() === '' ? null : validateEmail(raw);
-    if (email) {
-      const other = await this.users.findByEmail(email);
-      if (other && other.id !== user.id) throw new ConflictError('E-mail já usado por outro usuário', 'email');
-    }
+    const email = validateEmail(raw);
+    if (this.opts.reserved?.includes(email)) throw new DomainError('Este e-mail é reservado', 'email');
+    const other = await this.users.findByEmail(email);
+    if (other && other.id !== user.id) throw new ConflictError('E-mail já usado por outro usuário', 'email');
     await this.users.save({ ...user, email });
     return email;
   }

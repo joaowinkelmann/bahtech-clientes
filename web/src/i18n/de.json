@@ -13,7 +13,6 @@
   "login.title": "Anmeldung zur Kundenverwaltung",
   "login.skipToForm": "Zum Anmeldeformular springen",
   "login.subtitle": "Verwenden Sie das Konto, das Ihr Administrator angelegt hat.",
-  "login.username": "Benutzername",
   "login.password": "Passwort",
   "login.showPassword": "Passwort anzeigen",
   "login.submit": "Anmelden",
@@ -393,8 +392,8 @@
   "login.linkInvalid": "Ungültiger oder abgelaufener Link. Fordere einen neuen an.",
   "login.or": "oder",
   "login.withEmail": "Mit E-Mail-Link anmelden",
-  "login.withPassword": "Mit Benutzername und Passwort anmelden",
+  "login.withPassword": "Mit E-Mail und Passwort anmelden",
   "settings.email": "E-Mail",
-  "settings.emailHint": "Für die Anmeldung per E-Mail-Link, ohne Passwort.",
+  "settings.emailHint": "E-Mail-Adresse für die Anmeldung mit Passwort oder Link.",
   "settings.emailSaved": "E-Mail gespeichert"
 }

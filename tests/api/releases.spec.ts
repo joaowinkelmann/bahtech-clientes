@@ -6,12 +6,12 @@ let root: string, admin: string, mod: string, accountId: string;
 
 beforeAll(async () => {
   api = await setup();
-  root = await api.login(SUPER.username, SUPER.password);
-  const a = await api.call('POST', '/api/users', { token: root, body: { username: 'conta.x', name: 'Cliente X', password: 'senha-forte-123', role: 'ADMIN' } });
+  root = await api.login(SUPER.email, SUPER.password);
+  const a = await api.call('POST', '/api/users', { token: root, body: { email: 'conta.x@example.test', name: 'Cliente X', password: 'senha-forte-123', role: 'ADMIN' } });
   accountId = a.json.id;
-  admin = await api.login('conta.x', 'senha-forte-123');
-  await api.call('POST', '/api/users', { token: admin, body: { username: 'mod.x', name: 'Mod X', password: 'senha-forte-123', role: 'MODERATOR' } });
-  mod = await api.login('mod.x', 'senha-forte-123');
+  admin = await api.login('conta.x@example.test', 'senha-forte-123');
+  await api.call('POST', '/api/users', { token: admin, body: { email: 'mod.x@example.test', name: 'Mod X', password: 'senha-forte-123', role: 'MODERATOR' } });
+  mod = await api.login('mod.x@example.test', 'senha-forte-123');
 });
 
 const flag = async (token: string) => (await api.call('GET', '/api/auth/me', { token })).json.flags['ui.compact_table'];

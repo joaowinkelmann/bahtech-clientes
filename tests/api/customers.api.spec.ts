@@ -6,14 +6,14 @@ let root: string, admin: string, mod: string, viewer: string;
 
 beforeAll(async () => {
   ctx = await setup();
-  root = await ctx.login(SUPER.username, SUPER.password);
+  root = await ctx.login(SUPER.email, SUPER.password);
   for (const [u, role] of [['ana', 'ADMIN'], ['moe', 'MODERATOR'], ['vic', 'VIEWER']] as const) {
-    const r = await ctx.call('POST', '/api/users', { token: root, body: { username: u, name: u.toUpperCase(), password: 'senha-forte-123', role } });
+    const r = await ctx.call('POST', '/api/users', { token: root, body: { email: u + "@example.test", name: u.toUpperCase(), password: 'senha-forte-123', role } });
     expect(r.status).toBe(201);
   }
-  admin = await ctx.login('ana', 'senha-forte-123');
-  mod = await ctx.login('moe', 'senha-forte-123');
-  viewer = await ctx.login('vic', 'senha-forte-123');
+  admin = await ctx.login('ana@example.test', 'senha-forte-123');
+  mod = await ctx.login('moe@example.test', 'senha-forte-123');
+  viewer = await ctx.login('vic@example.test', 'senha-forte-123');
 });
 
 describe('API pública', () => {
@@ -43,9 +43,9 @@ describe('Login', () => {
   });
 
   it('erro genérico para senha errada', async () => {
-    const r = await ctx.call('POST', '/api/auth/login', { body: { username: 'ana', password: 'x' } });
+    const r = await ctx.call('POST', '/api/auth/login', { body: { email: 'ana@example.test', password: 'x' } });
     expect(r.status).toBe(401);
-    expect(r.json.error).toBe('Usuário ou senha inválidos');
+    expect(r.json.error).toBe('E-mail ou senha inválidos');
   });
 
   it('token adulterado é ignorado', async () => {
@@ -131,9 +131,9 @@ describe('Fluxo de clientes', () => {
 
 describe('Usuários', () => {
   it('admin não cria admin; usuário desativado perde acesso na hora', async () => {
-    expect((await ctx.call('POST', '/api/users', { token: admin, body: { username: 'adm2', name: 'X', password: 'senha-forte-123', role: 'ADMIN' } })).status).toBe(403);
-    const r = await ctx.call('POST', '/api/users', { token: admin, body: { username: 'tmp', name: 'Tmp', password: 'senha-forte-123', role: 'VIEWER' } });
-    const t = await ctx.login('tmp', 'senha-forte-123');
+    expect((await ctx.call('POST', '/api/users', { token: admin, body: { email: 'adm2@example.test', name: 'X', password: 'senha-forte-123', role: 'ADMIN' } })).status).toBe(403);
+    const r = await ctx.call('POST', '/api/users', { token: admin, body: { email: 'tmp@example.test', name: 'Tmp', password: 'senha-forte-123', role: 'VIEWER' } });
+    const t = await ctx.login('tmp@example.test', 'senha-forte-123');
     expect((await ctx.call('GET', '/api/customers', { token: t })).status).toBe(200);
     await ctx.call('PATCH', `/api/users/${r.json.id}`, { token: admin, body: { active: false } });
     expect((await ctx.call('GET', '/api/customers', { token: t })).status).toBe(401);

@@ -13,7 +13,6 @@
   "login.title": "Customer management sign-in",
   "login.skipToForm": "Skip to the sign-in form",
   "login.subtitle": "Use the account your administrator created.",
-  "login.username": "Username",
   "login.password": "Password",
   "login.showPassword": "Show password",
   "login.submit": "Sign in",
@@ -393,8 +392,8 @@
   "login.linkInvalid": "Invalid or expired link. Request a new one.",
   "login.or": "or",
   "login.withEmail": "Sign in with an email link",
-  "login.withPassword": "Sign in with username and password",
+  "login.withPassword": "Sign in with email and password",
   "settings.email": "Email",
-  "settings.emailHint": "Used to sign in with an email link, no password.",
+  "settings.emailHint": "Address used to sign in with a password or a link.",
   "settings.emailSaved": "Email saved"
 }

@@ -109,10 +109,10 @@ d('Postgres', () => {
     const invite = { hash, email: 'trial-pg@example.org', createdAt: now, expiresAt: new Date(+now + 900_000) };
     expect(await signup.invite(invite, new Date(+now - 60_000))).toBe(true);
     expect(await signup.invite({ ...invite, hash: 'b'.repeat(64) }, new Date(+now - 60_000))).toBe(false);
-    const record = { id: accountId, name: 'Conta', username: 'trial-pg', role: Role.Admin, selfService: true, passwordHash: '', active: true,
+    const record = { id: accountId, name: 'Conta', role: Role.Admin, selfService: true, passwordHash: '', active: true,
       plan: 'FREE', trialPlan: 'PRO', trialEndsAt: new Date(+now + 86_400_000), createdBy: null, releaseChannel: 'default', createdAt: now, lastLoginAt: null } as const;
     expect(await signup.complete(hash, now, record)).toMatchObject({ email: invite.email, selfService: true });
-    expect(await signup.complete(hash, now, { ...record, id: otherId, username: 'other-pg' })).toBeNull();
+    expect(await signup.complete(hash, now, { ...record, id: otherId, })).toBeNull();
 
     const customers = new DrizzleCustomerRepository(db.db);
     const customer = Customer.register(validInput, { id: crypto.randomUUID(), now, workspace: accountId });
@@ -132,10 +132,10 @@ d('Postgres', () => {
     const root = { id: 'superadmin', name: 'root', role: Role.SuperAdmin };
     await billing.updateSettings(root, { trial: { enabled: true, days: 10, plan: 'ENTERPRISE' } });
     expect((await billing.settings(root)).trial).toEqual({ enabled: true, days: 10, plan: 'ENTERPRISE' });
-    const acc = await svc.create(root, { username: 'conta.pg', name: 'Conta', password: 'senha-forte-123', role: Role.Admin });
+    const acc = await svc.create(root, { email: 'conta.pg@example.test', name: 'Conta', password: 'senha-forte-123', role: Role.Admin });
     expect(acc.trialPlan).toBe('ENTERPRISE');
     const owner = { id: acc.id, name: 'Conta', role: Role.Admin };
-    const mod = await svc.create(owner, { username: 'mod.pg', name: 'Mod', password: 'senha-forte-123', role: Role.Moderator });
+    const mod = await svc.create(owner, { email: 'mod.pg@example.test', name: 'Mod', password: 'senha-forte-123', role: Role.Moderator });
     expect(mod.createdBy).toBe(acc.id);
     const r = await billing.checkout(owner, { plan: 'PRO', method: 'pix', payerEmail: 'f@conta.com' });
     gw.settle(r.providerOrderId, 'approved');
@@ -169,7 +169,7 @@ d('Postgres', () => {
     const users = new DrizzleUserRepository(db.db);
     const audit = new DrizzleAuditLog(db.db);
     const root = { id: 'superadmin', name: 'root', role: Role.SuperAdmin };
-    const u = await new UserService(users, audit).create(root, { username: `mcp.${Date.now()}`, name: 'MCP', password: 'senha-forte-123', role: Role.Admin });
+    const u = await new UserService(users, audit).create(root, { email: `mcp.${Date.now()}@example.test`, name: 'MCP', password: 'senha-forte-123', role: Role.Admin });
     const actor = { id: u.id, name: u.name, role: Role.Admin };
     const svc = new AccessService(new DrizzleAccessStore(db.db), audit, { resolveActor: async (id) => (id === u.id ? actor : null) });
     const { token } = await svc.createKey(actor, { name: 'pg', scopes: ['customers.read'], expiresInDays: 7 });
@@ -191,11 +191,11 @@ d('Postgres', () => {
     const users = new DrizzleUserRepository(db.db);
     const svc = new UserService(users, new DrizzleAuditLog(db.db));
     const root = { id: 'superadmin', name: 'root', role: Role.SuperAdmin };
-    const u = await svc.create(root, { username: 'mail.pg', name: 'Mail', password: 'senha-forte-123', role: Role.Admin });
+    const u = await svc.create(root, { email: 'mail.pg@example.test', name: 'Mail', password: 'senha-forte-123', role: Role.Admin });
     const me = { id: u.id, name: 'Mail', role: Role.Admin };
     await svc.setOwnEmail(me, 'Mail@Exemplo.com');
     expect((await users.findByEmail('MAIL@exemplo.com'))?.id).toBe(u.id);
-    const other = await svc.create(root, { username: 'outro.pg', name: 'Outro', password: 'senha-forte-123', role: Role.Admin });
+    const other = await svc.create(root, { email: 'outro.pg@example.test', name: 'Outro', password: 'senha-forte-123', role: Role.Admin });
     await expect(svc.setOwnEmail({ id: other.id, name: 'Outro', role: Role.Admin }, 'mail@exemplo.com')).rejects.toThrow();
 
     const links = new DrizzleMagicLinkStore(db.db);

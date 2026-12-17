@@ -12,8 +12,7 @@
   "lang.switch": "Idioma",
   "login.title": "Acesso à gestão de clientes",
   "login.skipToForm": "Ir para o formulário de acesso",
-  "login.subtitle": "Use o usuário criado pelo administrador.",
-  "login.username": "Usuário",
+  "login.subtitle": "Use o e-mail cadastrado na sua conta.",
   "login.password": "Senha",
   "login.showPassword": "Mostrar senha",
   "login.submit": "Entrar",
@@ -393,8 +392,8 @@
   "login.linkInvalid": "Link inválido ou expirado. Peça outro.",
   "login.or": "ou",
   "login.withEmail": "Entrar com link por e-mail",
-  "login.withPassword": "Entrar com usuário e senha",
+  "login.withPassword": "Entrar com e-mail e senha",
   "settings.email": "E-mail",
-  "settings.emailHint": "Usado para entrar com link por e-mail, sem senha.",
+  "settings.emailHint": "Endereço usado para entrar com senha ou link.",
   "settings.emailSaved": "E-mail salvo"
 }

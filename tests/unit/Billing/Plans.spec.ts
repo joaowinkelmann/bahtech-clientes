@@ -67,16 +67,16 @@ describe('Plano da conta', () => {
   });
 
   it('superadmin cria conta com plano; usuários criados pela conta herdam o plano dela', async () => {
-    const acme = await users.create(root, { username: 'acme', name: 'Acme', password: 'senha-forte-123', role: Role.Admin, plan: Plan.Pro });
+    const acme = await users.create(root, { email: 'acme@example.test', name: 'Acme', password: 'senha-forte-123', role: Role.Admin, plan: Plan.Pro });
     expect(acme.plan).toBe(Plan.Pro);
     const mod = await users.create({ id: acme.id, name: 'Acme', role: Role.Admin, plan: Plan.Pro }, {
-      username: 'acme.mod', name: 'Mod', password: 'senha-forte-123', role: Role.Moderator, plan: Plan.Enterprise,
+      email: 'acme.mod@example.test', name: 'Mod', password: 'senha-forte-123', role: Role.Moderator, plan: Plan.Enterprise,
     });
     expect(mod.plan).toBe(Plan.Pro);
   });
 
   it('só superadmin troca plano, e a troca é auditada', async () => {
-    const u = await users.create(root, { username: 'beta', name: 'Beta', password: 'senha-forte-123', role: Role.Admin });
+    const u = await users.create(root, { email: 'beta@example.test', name: 'Beta', password: 'senha-forte-123', role: Role.Admin });
     expect(u.plan).toBe(Plan.Free);
     await expect(users.setPlan(as(Plan.Pro, 'x'), u.id, Plan.Enterprise)).rejects.toBeInstanceOf(ForbiddenError);
     const up = await users.setPlan(root, u.id, Plan.Enterprise);

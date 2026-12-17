@@ -25,8 +25,8 @@ export const profileRoutes = (c: Container) =>
       if (!actor) return ((set.status = 401), { error: 'Não autenticado' });
       return { email: await c.users.setOwnEmail(actor, body.email) };
     }, {
-      body: t.Object({ email: t.Union([t.String({ maxLength: 254 }), t.Null()]) }),
-      detail: { tags: ['Perfil'], summary: 'E-mail para entrar por link (null remove)' },
+      body: t.Object({ email: t.String({ minLength: 1, maxLength: 254 }) }),
+      detail: { tags: ['Perfil'], summary: 'Altera o e-mail de login' },
     })
     .get('/api/avatars/:subject', async ({ actor, params, set }) => {
       if (!actor) return ((set.status = 401), { error: 'Não autenticado' });

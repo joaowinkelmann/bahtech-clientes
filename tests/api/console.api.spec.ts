@@ -7,9 +7,9 @@ let root: string, ana: string, anaId: string;
 beforeAll(async () => {
   process.env.METRICS_TOKEN = 'metrics-token-de-teste';
   ctx = await setup();
-  root = await ctx.login(SUPER.username, SUPER.password);
-  anaId = (await ctx.call('POST', '/api/users', { token: root, body: { username: 'ana', name: 'Ana', password: 'senha-forte-123', role: 'ADMIN' } })).json.id;
-  ana = await ctx.login('ana', 'senha-forte-123');
+  root = await ctx.login(SUPER.email, SUPER.password);
+  anaId = (await ctx.call('POST', '/api/users', { token: root, body: { email: 'ana@example.test', name: 'Ana', password: 'senha-forte-123', role: 'ADMIN' } })).json.id;
+  ana = await ctx.login('ana@example.test', 'senha-forte-123');
   await ctx.call('POST', '/api/customers', { token: ana, body: { ...customerBody, name: '=HYPERLINK("x")' } });
 });
 

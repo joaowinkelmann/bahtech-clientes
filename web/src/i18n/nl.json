@@ -13,7 +13,6 @@
   "login.title": "Inloggen bij klantbeheer",
   "login.skipToForm": "Naar het inlogformulier",
   "login.subtitle": "Gebruik het account dat je beheerder heeft aangemaakt.",
-  "login.username": "Gebruikersnaam",
   "login.password": "Wachtwoord",
   "login.showPassword": "Wachtwoord tonen",
   "login.submit": "Inloggen",
@@ -393,8 +392,8 @@
   "login.linkInvalid": "Ongeldige of verlopen link. Vraag een nieuwe aan.",
   "login.or": "of",
   "login.withEmail": "Inloggen met e-maillink",
-  "login.withPassword": "Inloggen met gebruikersnaam en wachtwoord",
+  "login.withPassword": "Inloggen met e-mailadres en wachtwoord",
   "settings.email": "E-mail",
-  "settings.emailHint": "Gebruikt om in te loggen met een e-maillink, zonder wachtwoord.",
+  "settings.emailHint": "Adres om in te loggen met een wachtwoord of een link.",
   "settings.emailSaved": "E-mail opgeslagen"
 }

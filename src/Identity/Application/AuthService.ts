@@ -2,17 +2,17 @@ import type { AuditLog } from '../../Audit/Domain/AuditEntry';
 import { DomainError } from '../../Shared/Domain/DomainError';
 import { effectivePlan, Plan } from '../../Billing/Domain/Plan';
 import { Role, type Actor } from '../Domain/Role';
-import { normalizeUsername, validatePassword, type UserRecord, type UserRepository } from '../Domain/User';
+import { normalizeEmail, validateEmail, validatePassword, type UserRecord, type UserRepository } from '../Domain/User';
 
 export class AuthError extends Error {
-  constructor(message = 'Usuário ou senha inválidos', readonly status = 401) {
+  constructor(message = 'E-mail ou senha inválidos', readonly status = 401) {
     super(message);
     this.name = 'AuthError';
   }
 }
 
 export interface AuthOptions {
-  superAdmin: { username: string; password: string };
+  superAdmin: { email: string; password: string };
   maxAttempts?: number;
   lockMinutes?: number;
   now?: () => Date;
@@ -21,7 +21,7 @@ export interface AuthOptions {
 export const SUPERADMIN_ID = 'superadmin';
 
 /**
- * Login. O superadmin vive só no .env (SUPERADMIN_USERNAME / SUPERADMIN_PASSWORD):
+ * Login. O superadmin vive só no .env (SUPERADMIN_EMAIL / SUPERADMIN_PASSWORD):
  * não existe no banco, não pode ser editado nem removido pela aplicação.
  */
 export class AuthService {
@@ -30,7 +30,7 @@ export class AuthService {
   private constructor(
     private readonly users: UserRepository,
     private readonly audit: AuditLog,
-    private readonly superUsername: string,
+    private readonly superEmail: string,
     private readonly superHash: string,
     private readonly dummyHash: string,
     private readonly opts: Required<Omit<AuthOptions, 'superAdmin'>>,
@@ -42,26 +42,25 @@ export class AuthService {
     } catch (e) {
       throw new DomainError(`SUPERADMIN_PASSWORD fraca: ${(e as Error).message}`, 'SUPERADMIN_PASSWORD');
     }
-    const username = normalizeUsername(opts.superAdmin.username);
-    if (!username) throw new DomainError('SUPERADMIN_USERNAME ausente', 'SUPERADMIN_USERNAME');
+    const email = validateEmail(opts.superAdmin.email, 'SUPERADMIN_EMAIL');
     const [superHash, dummyHash] = await Promise.all([
       Bun.password.hash(opts.superAdmin.password),
       Bun.password.hash(crypto.randomUUID()),
     ]);
-    return new AuthService(users, audit, username, superHash, dummyHash, {
+    return new AuthService(users, audit, email, superHash, dummyHash, {
       maxAttempts: opts.maxAttempts ?? 5,
       lockMinutes: opts.lockMinutes ?? 15,
       now: opts.now ?? (() => new Date()),
     });
   }
 
-  get superAdminUsername() {
-    return this.superUsername;
+  get superAdminEmail() {
+    return this.superEmail;
   }
 
-  async login(rawUsername: string, password: string, ip: string | null = null, portal?: 'workspace' | 'platform'): Promise<Actor> {
-    const username = normalizeUsername(rawUsername);
-    const key = `${portal ?? 'internal'}:${username}`;
+  async login(rawEmail: string, password: string, ip: string | null = null, portal?: 'workspace' | 'platform'): Promise<Actor> {
+    const email = normalizeEmail(rawEmail);
+    const key = `${portal ?? 'internal'}:${email}`;
     const now = this.opts.now().getTime();
     const state = this.attempts.get(key);
     if (state && state.lockedUntil > now) {
@@ -69,10 +68,10 @@ export class AuthService {
     }
 
     let actor: Actor | null = null;
-    if (username === this.superUsername) {
-      if (await Bun.password.verify(password ?? '', this.superHash) && portal !== 'workspace') actor = { id: SUPERADMIN_ID, name: username, role: Role.SuperAdmin, plan: Plan.Enterprise };
+    if (email === this.superEmail && portal !== 'workspace') {
+      if (await Bun.password.verify(password ?? '', this.superHash)) actor = { id: SUPERADMIN_ID, name: 'Superadmin', role: Role.SuperAdmin, plan: Plan.Enterprise };
     } else {
-      const u = await this.users.findByUsername(username);
+      const u = await this.users.findByEmail(email);
       const ok = await Bun.password.verify(password ?? '', u?.passwordHash ?? this.dummyHash);
       if (u && ok && u.active && portal !== 'platform') {
         actor = await this.toActor(u, new Date(now));
@@ -86,10 +85,10 @@ export class AuthService {
       this.attempts.set(key, { count: locked ? 0 : count, lockedUntil: locked ? now + this.opts.lockMinutes * 60_000 : 0 });
       await this.audit.record({
         at: new Date(now),
-        actor: { id: 'anonymous', name: username || '(vazio)', role: Role.Viewer },
+        actor: { id: 'anonymous', name: 'Anônimo', role: Role.Viewer },
         action: locked ? 'auth.locked' : 'auth.failed',
         entityType: 'auth',
-        entityId: username || '-',
+        entityId: '-',
         before: null,
         after: null,
         changes: [],
@@ -119,7 +118,7 @@ export class AuthService {
 
   /** Revalida um actor vindo do JWT: usuário pode ter sido desativado ou rebaixado depois do login. */
   async resolve(id: string): Promise<Actor | null> {
-    if (id === SUPERADMIN_ID) return { id, name: this.superUsername, role: Role.SuperAdmin, plan: Plan.Enterprise };
+    if (id === SUPERADMIN_ID) return { id, name: 'Superadmin', role: Role.SuperAdmin, plan: Plan.Enterprise };
     const u = await this.users.findById(id);
     return u && u.active ? this.toActor(u, this.opts.now()) : null;
   }

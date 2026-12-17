@@ -4,8 +4,8 @@ import { setup, SUPER } from './helpers';
 it('separa os portais e mantém o limite por IP compartilhado', async () => {
   const { c, call, login } = await setup();
   try {
-    const root = await login(SUPER.username, SUPER.password);
-    const operator = { username: 'conta.teste', password: 'senha-forte-123' };
+    const root = await login(SUPER.email, SUPER.password);
+    const operator = { email: 'conta.teste@example.test', password: 'senha-forte-123' };
     const created = await call('POST', '/api/users', { token: root, body: { ...operator, name: 'Conta teste', role: 'ADMIN' } });
     expect(created.status).toBe(201);
 

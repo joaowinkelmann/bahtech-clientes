@@ -73,7 +73,7 @@ function ActiveUsers({ toast }: { toast: (text: string, tone?: 'ok' | 'error') =
       <ul className="divide-y divide-line">
         {users.map((user) => (
           <li key={user.id} className="grid items-center gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_11rem] sm:gap-4">
-            <div className="min-w-0 break-words"><p className="font-medium">{user.name}</p><p className="text-sm text-ink-2">{user.username} · {t(`role.${user.role}`)}</p></div>
+            <div className="min-w-0 break-words"><p className="font-medium">{user.name}</p><p className="text-sm text-ink-2">{user.email} · {t(`role.${user.role}`)}</p></div>
             <label className="grid gap-1">
               <span className="label">{t('plan.label')}</span>
               <select className="input min-h-11 text-sm" value={user.plan} disabled={savingPlan} onChange={(e) => void changePlan(user.id, e.target.value as Plan)} aria-label={t('plan.of', { name: user.name })}>

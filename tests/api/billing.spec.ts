@@ -8,12 +8,12 @@ let root: string, admin: string, mod: string;
 
 beforeAll(async () => {
   api = await setup();
-  root = await api.login(SUPER.username, SUPER.password);
+  root = await api.login(SUPER.email, SUPER.password);
   await api.call('PUT', '/api/admin/billing/settings', { token: root, body: { trial: { enabled: true, days: 7, plan: 'PRO' } } });
-  await api.call('POST', '/api/users', { token: root, body: { username: 'conta.acme', name: 'Acme', password: 'senha-forte-123', role: 'ADMIN' } });
-  admin = await api.login('conta.acme', 'senha-forte-123');
-  await api.call('POST', '/api/users', { token: admin, body: { username: 'mod.acme', name: 'Mod', password: 'senha-forte-123', role: 'MODERATOR' } });
-  mod = await api.login('mod.acme', 'senha-forte-123');
+  await api.call('POST', '/api/users', { token: root, body: { email: 'conta.acme@example.test', name: 'Acme', password: 'senha-forte-123', role: 'ADMIN' } });
+  admin = await api.login('conta.acme@example.test', 'senha-forte-123');
+  await api.call('POST', '/api/users', { token: admin, body: { email: 'mod.acme@example.test', name: 'Mod', password: 'senha-forte-123', role: 'MODERATOR' } });
+  mod = await api.login('mod.acme@example.test', 'senha-forte-123');
 });
 
 const sign = (dataId: string, requestId: string, ts = Math.floor(Date.now() / 1000)) =>
@@ -58,8 +58,8 @@ describe('Cobrança (API)', () => {
   });
 
   it('modo de teste: simular pagamento só no pagamento da própria conta', async () => {
-    const other = await api.call('POST', '/api/users', { token: root, body: { username: 'conta.beta', name: 'Beta', password: 'senha-forte-123', role: 'ADMIN' } });
-    const beta = await api.login('conta.beta', 'senha-forte-123');
+    const other = await api.call('POST', '/api/users', { token: root, body: { email: 'conta.beta@example.test', name: 'Beta', password: 'senha-forte-123', role: 'ADMIN' } });
+    const beta = await api.login('conta.beta@example.test', 'senha-forte-123');
     const r = await api.call('POST', '/api/billing/checkout', { token: beta, body: { plan: 'PRO', method: 'pix', payerEmail: 'b@beta.com' } });
     expect((await api.call('POST', `/api/billing/payments/${r.json.paymentId}/simulate`, { token: admin })).status).toBe(404);
     const s = await api.call('POST', `/api/billing/payments/${r.json.paymentId}/simulate`, { token: beta });

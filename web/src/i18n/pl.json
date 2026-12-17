@@ -13,7 +13,6 @@
   "login.title": "Logowanie do zarządzania klientami",
   "login.skipToForm": "Przejdź do formularza logowania",
   "login.subtitle": "Użyj konta utworzonego przez administratora.",
-  "login.username": "Nazwa użytkownika",
   "login.password": "Hasło",
   "login.showPassword": "Pokaż hasło",
   "login.submit": "Zaloguj się",
@@ -393,8 +392,8 @@
   "login.linkInvalid": "Nieprawidłowy lub wygasły link. Poproś o nowy.",
   "login.or": "lub",
   "login.withEmail": "Zaloguj się linkiem e-mail",
-  "login.withPassword": "Zaloguj się nazwą użytkownika i hasłem",
+  "login.withPassword": "Zaloguj się e-mailem i hasłem",
   "settings.email": "E-mail",
-  "settings.emailHint": "Służy do logowania linkiem e-mail, bez hasła.",
+  "settings.emailHint": "Adres do logowania hasłem lub linkiem.",
   "settings.emailSaved": "E-mail zapisany"
 }

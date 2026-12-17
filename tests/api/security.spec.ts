@@ -17,7 +17,7 @@ describe('Cabeçalhos de segurança', () => {
   });
 
   it('respostas da API não ficam em cache', async () => {
-    const token = await api.login(SUPER.username, SUPER.password);
+    const token = await api.login(SUPER.email, SUPER.password);
     const r = await api.call('GET', '/api/auth/me', { token });
     expect(r.headers.get('cache-control')).toBe('no-store');
   });

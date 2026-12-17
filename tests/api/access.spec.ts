@@ -11,11 +11,11 @@ const tools = async (token: string) => {
 
 beforeAll(async () => {
   api = await setup();
-  root = await api.login(SUPER.username, SUPER.password);
-  await api.call('POST', '/api/users', { token: root, body: { username: 'conta.ent', name: 'Ent', password: 'senha-forte-123', role: 'ADMIN', plan: 'ENTERPRISE' } });
-  await api.call('POST', '/api/users', { token: root, body: { username: 'conta.free', name: 'Free', password: 'senha-forte-123', role: 'ADMIN' } });
-  ent = await api.login('conta.ent', 'senha-forte-123');
-  free = await api.login('conta.free', 'senha-forte-123');
+  root = await api.login(SUPER.email, SUPER.password);
+  await api.call('POST', '/api/users', { token: root, body: { email: 'conta.ent@example.test', name: 'Ent', password: 'senha-forte-123', role: 'ADMIN', plan: 'ENTERPRISE' } });
+  await api.call('POST', '/api/users', { token: root, body: { email: 'conta.free@example.test', name: 'Free', password: 'senha-forte-123', role: 'ADMIN' } });
+  ent = await api.login('conta.ent@example.test', 'senha-forte-123');
+  free = await api.login('conta.free@example.test', 'senha-forte-123');
 });
 
 describe('Conectar IA: API keys', () => {

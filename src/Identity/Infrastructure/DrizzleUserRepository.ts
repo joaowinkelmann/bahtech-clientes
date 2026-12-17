@@ -14,10 +14,6 @@ export class DrizzleUserRepository implements UserRepository {
     const [r] = await this.db.select().from(users).where(eq(users.id, id));
     return r ? toRecord(r) : null;
   }
-  async findByUsername(u: string) {
-    const [r] = await this.db.select().from(users).where(eq(users.username, u));
-    return r ? toRecord(r) : null;
-  }
   async findByEmail(e: string) {
     const [r] = await this.db.select().from(users).where(sql`lower(${users.email}) = lower(${e.trim()})`);
     return r ? toRecord(r) : null;

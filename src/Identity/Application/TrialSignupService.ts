@@ -2,16 +2,16 @@ import type { AuditLog } from '../../Audit/Domain/AuditEntry';
 import type { PaidPlan } from '../../Billing/Domain/Billing';
 import type { EmailOutbox } from '../../Messaging/Application/EmailOutbox';
 import { trialInvitationEmail } from '../../Messaging/Domain/Templates';
-import { ConflictError, DomainError, ForbiddenError } from '../../Shared/Domain/DomainError';
+import { DomainError, ForbiddenError } from '../../Shared/Domain/DomainError';
 import { newMagicToken, sha256 } from '../Domain/MagicLink';
 import { Role } from '../Domain/Role';
 import type { TrialSignupStore } from '../Domain/TrialSignup';
-import { toUserView, validateEmail, validatePassword, validateUsername, type UserRepository } from '../Domain/User';
+import { toUserView, validateEmail, validatePassword, type UserRepository } from '../Domain/User';
 
 interface SignupOptions {
   publicUrl: string;
   minutes: number;
-  reservedUsername?: string;
+  reservedEmail?: string;
   policy: () => Promise<{ plan: PaidPlan; days: number } | null>;
   now?: () => Date;
 }
@@ -30,7 +30,7 @@ export class TrialSignupService {
   async request(rawEmail: string) {
     const email = validateEmail(rawEmail);
     if (!(await this.available())) throw new ForbiddenError('Avaliação indisponível');
-    if (await this.users.findByEmail(email)) return;
+    if (email === this.options.reservedEmail || await this.users.findByEmail(email)) return;
     const now = this.options.now?.() ?? new Date();
     const token = newMagicToken();
     const accepted = await this.store.invite({
@@ -41,20 +41,16 @@ export class TrialSignupService {
     }));
   }
 
-  async complete(token: string, input: { username: string; name: string; password: string }) {
+  async complete(token: string, input: { name: string; password: string }) {
     if (!/^[\w-]{43}$/.test(token)) throw new DomainError('Link inválido ou expirado', 'token');
     const trial = await this.options.policy();
     if (!trial) throw new ForbiddenError('Avaliação indisponível');
-    const username = validateUsername(input.username);
-    if (username === this.options.reservedUsername || await this.users.findByUsername(username)) {
-      throw new ConflictError('Usuário indisponível', 'username');
-    }
     const name = input.name.trim();
     if (name.length < 2 || name.length > 80) throw new DomainError('Informe um nome de 2 a 80 caracteres', 'name');
     const passwordHash = await Bun.password.hash(validatePassword(input.password));
     const now = this.options.now?.() ?? new Date();
     const record = await this.store.complete(sha256(token), now, {
-      id: crypto.randomUUID(), username, name, passwordHash, role: Role.Admin, active: true,
+      id: crypto.randomUUID(), name, passwordHash, role: Role.Admin, active: true,
       plan: 'FREE', trialPlan: trial.plan, trialEndsAt: new Date(+now + trial.days * 86_400_000),
       selfService: true, createdBy: null, releaseChannel: 'default', createdAt: now, lastLoginAt: null,
     });

@@ -145,7 +145,6 @@ function Login({ platform, magicToken, onLogin }: { platform: boolean; magicToke
   const [trialStep, setTrialStep] = useState<'request' | 'sent' | 'complete' | null>(() => trialToken ? 'complete' : null);
   const [trialName, setTrialName] = useState('');
   const mode = selectedMode ?? (magicEnabled ? 'email' : 'password');
-  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -221,14 +220,14 @@ function Login({ platform, magicToken, onLogin }: { platform: boolean; magicToke
                     setError(t('trial.passwordMismatch'));
                     return;
                   }
-                  return onLogin(await api.completeTrial({ token: trialToken, name: trialName, username, password }));
+                  return onLogin(await api.completeTrial({ token: trialToken, name: trialName, password }));
                 }
                 if (challenge) return onLogin(await api.mfaLogin(challenge, code));
                 if (mode === 'email') {
                   await api.requestMagicLink(email.trim());
                   return setSentTo(email.trim());
                 }
-                const r = await api.login(username, password, platform ? 'platform' : 'workspace');
+                const r = await api.login(email, password, platform ? 'platform' : 'workspace');
                 if ('mfaRequired' in r) {
                   setChallenge(r.challenge);
                   return;
@@ -255,9 +254,6 @@ function Login({ platform, magicToken, onLogin }: { platform: boolean; magicToke
                       <>
                         <Field label={t('trial.name')}>
                           <input className="input" type="text" autoComplete="name" minLength={2} maxLength={80} value={trialName} onChange={(e) => setTrialName(e.target.value)} required />
-                        </Field>
-                        <Field label={t('login.username')}>
-                          <input className="input" type="text" autoComplete="username" minLength={3} maxLength={32} value={username} onChange={(e) => setUsername(e.target.value)} required />
                         </Field>
                         <div className="relative">
                           <Field label={t('login.password')}>
@@ -311,8 +307,8 @@ function Login({ platform, magicToken, onLogin }: { platform: boolean; magicToke
                     </Field>
                   ) : (
                     <>
-                      <Field label={t('login.username')}>
-                        <input className="input" type="text" inputMode="text" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} required />
+                      <Field label={t('login.email')}>
+                        <input className="input" type="email" inputMode="email" autoComplete="username" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} required />
                       </Field>
                       <div className="relative">
                         <Field label={t('login.password')}>

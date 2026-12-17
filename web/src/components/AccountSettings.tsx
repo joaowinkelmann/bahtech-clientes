@@ -26,7 +26,7 @@ export function Avatar({ session, size = 32 }: { session: Session; size?: number
   );
 }
 
-/** E-mail usado no login por link. Vazio remove. */
+/** E-mail usado para entrar na conta. */
 function EmailField({ session, onRefresh, toast }: { session: Session; onRefresh: () => void; toast: Toast }) {
   const { t } = useT();
   const [email, setEmail] = useState(session.email ?? '');
@@ -40,7 +40,7 @@ function EmailField({ session, onRefresh, toast }: { session: Session; onRefresh
         e.preventDefault();
         setBusy(true);
         try {
-          await api.setEmail(email.trim() || null);
+          await api.setEmail(email.trim());
           onRefresh();
           toast(t('settings.emailSaved'));
         } catch (err) {
@@ -52,7 +52,7 @@ function EmailField({ session, onRefresh, toast }: { session: Session; onRefresh
     >
       <label htmlFor="settings-email" className="text-[13px] font-medium">{t('settings.email')}</label>
       <div className="flex gap-2">
-        <input id="settings-email" className="input min-w-0 flex-1" type="email" autoComplete="email" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} />
+        <input id="settings-email" className="input min-w-0 flex-1" type="email" autoComplete="email" maxLength={254} required value={email} onChange={(e) => setEmail(e.target.value)} />
         <button className="btn btn-ghost" disabled={busy || !dirty}>
           {busy ? <LoaderCircle size={14} className="animate-spin" /> : <Mail size={14} />} {t('common.save')}
         </button>

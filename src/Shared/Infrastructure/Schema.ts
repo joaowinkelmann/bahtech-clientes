@@ -34,9 +34,8 @@ export const customers = pgTable('customers', {
 export const users = pgTable('users', {
   selfService: boolean('self_service').notNull().default(false),
   id: uuid('id').primaryKey(),
-  username: varchar('username', { length: 32 }).notNull().unique(),
   name: varchar('name', { length: 80 }).notNull(),
-  email: varchar('email', { length: 254 }),
+  email: varchar('email', { length: 254 }).notNull(),
   role: userRole('role').notNull(),
   plan: planEnum('plan').notNull().default('FREE'),
   trialPlan: planEnum('trial_plan'),

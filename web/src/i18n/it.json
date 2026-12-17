@@ -13,7 +13,6 @@
   "login.title": "Accesso alla gestione clienti",
   "login.skipToForm": "Vai al modulo di accesso",
   "login.subtitle": "Usa l'account creato dal tuo amministratore.",
-  "login.username": "Nome utente",
   "login.password": "Password",
   "login.showPassword": "Mostra password",
   "login.submit": "Accedi",
@@ -393,8 +392,8 @@
   "login.linkInvalid": "Link non valido o scaduto. Richiedine un altro.",
   "login.or": "oppure",
   "login.withEmail": "Accedi con link via email",
-  "login.withPassword": "Accedi con utente e password",
+  "login.withPassword": "Accedi con email e password",
   "settings.email": "Email",
-  "settings.emailHint": "Serve per accedere con un link via email, senza password.",
+  "settings.emailHint": "Indirizzo usato per accedere con password o link.",
   "settings.emailSaved": "Email salvata"
 }

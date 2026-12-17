@@ -10,7 +10,7 @@ const put = (body: BodyInit, tk = token) =>
 
 beforeAll(async () => {
   api = await setup();
-  token = await api.login(SUPER.username, SUPER.password);
+  token = await api.login(SUPER.email, SUPER.password);
 });
 
 describe('Foto de perfil (API)', () => {

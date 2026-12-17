@@ -210,7 +210,9 @@ bun run build:web && bun run dev
 
 Sem banco: `PERSISTENCE=memory bun run dev`.
 
-API: `/api/docs` (OpenAPI). MCP no Claude Code:
+A [documentação interativa da API](https://joaowinkelmann.com/bahtech/api/docs) é gerada pelo Elysia a partir das rotas. A [especificação OpenAPI em JSON](https://joaowinkelmann.com/bahtech/api/docs/json) pode ser importada em clientes HTTP. Localmente, use `/api/docs` e `/api/docs/json`, precedidos pelo `BASE_PATH` se houver proxy com prefixo.
+
+MCP no Claude Code:
 
 ```bash
 claude mcp add --transport http bahtech http://localhost:8080/mcp --header "Authorization: Bearer <token>"

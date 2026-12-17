@@ -12,7 +12,7 @@ async function setup(active = true) {
   let now = new Date('2026-12-17T10:00:00Z');
   const users = new InMemoryUserRepository();
   await users.save({
-    id: '11111111-1111-1111-1111-111111111111', username: 'ana', name: 'Ana', email: 'ana@empresa.com', role: Role.Admin,
+    id: '11111111-1111-1111-1111-111111111111', name: 'Ana', email: 'ana@empresa.com', role: Role.Admin,
     plan: 'FREE' as never, trialPlan: null, trialEndsAt: null, createdBy: null, releaseChannel: 'default',
     passwordHash: 'x', active, createdAt: now, lastLoginAt: null,
   });

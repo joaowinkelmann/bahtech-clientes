@@ -13,7 +13,6 @@
   "login.title": "Acceso a la gestión de clientes",
   "login.skipToForm": "Ir al formulario de acceso",
   "login.subtitle": "Usa la cuenta que creó tu administrador.",
-  "login.username": "Usuario",
   "login.password": "Contraseña",
   "login.showPassword": "Mostrar contraseña",
   "login.submit": "Iniciar sesión",
@@ -393,8 +392,8 @@
   "login.linkInvalid": "Enlace no válido o caducado. Pide otro.",
   "login.or": "o",
   "login.withEmail": "Entrar con enlace por correo",
-  "login.withPassword": "Entrar con usuario y contraseña",
+  "login.withPassword": "Entrar con correo y contraseña",
   "settings.email": "Correo electrónico",
-  "settings.emailHint": "Se usa para entrar con un enlace por correo, sin contraseña.",
+  "settings.emailHint": "Correo para iniciar sesión con contraseña o enlace.",
   "settings.emailSaved": "Correo guardado"
 }

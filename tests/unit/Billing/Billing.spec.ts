@@ -29,7 +29,7 @@ beforeEach(async () => {
   gateway = new FakePaymentGateway();
   billing = new BillingService(repo, users, gateway, audit, () => now);
   userSvc = new UserService(users, audit, { trialPolicy: () => billing.signupTrial() });
-  const u = await userSvc.create(root, { username: 'acme', name: 'Acme', password: 'senha-forte-123', role: Role.Admin });
+  const u = await userSvc.create(root, { email: 'acme@example.test', name: 'Acme', password: 'senha-forte-123', role: Role.Admin });
   acme = { id: u.id, name: u.name, role: Role.Admin, plan: Plan.Free };
 });
 
@@ -43,7 +43,7 @@ describe('Plano efetivo e trial', () => {
 
   it('trial automático em contas novas quando ligado no painel', async () => {
     await billing.updateSettings(root, { trial: { enabled: true, days: 14, plan: Plan.Pro } });
-    const u = await userSvc.create(root, { username: 'beta', name: 'Beta', password: 'senha-forte-123', role: Role.Admin });
+    const u = await userSvc.create(root, { email: 'beta@example.test', name: 'Beta', password: 'senha-forte-123', role: Role.Admin });
     expect(u.trialPlan).toBe(Plan.Pro);
     expect(u.trialEndsAt?.toISOString()).toBe('2026-12-30T12:00:00.000Z');
   });
@@ -109,7 +109,7 @@ describe('Checkout', () => {
   });
 
   it('cartão aprovado na hora faz upgrade e propaga para os usuários da conta', async () => {
-    const mod = await userSvc.create(acme, { username: 'acme.mod', name: 'Mod', password: 'senha-forte-123', role: Role.Moderator });
+    const mod = await userSvc.create(acme, { email: 'acme.mod@example.test', name: 'Mod', password: 'senha-forte-123', role: Role.Moderator });
     const r = await billing.checkout(acme, { plan: Plan.Enterprise, method: 'card', payerEmail: 'fin@acme.com.br', card: { token: 'tok_ok', paymentMethodId: 'visa', installments: 1 } });
     expect(r.status).toBe('approved');
     expect((await users.findById(acme.id))!.plan).toBe(Plan.Enterprise);

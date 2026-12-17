@@ -58,7 +58,7 @@ export const authRoutes = (c: Container, ipLimiter = new IpLimiter(Number(proces
           set.status = 429;
           return { error: 'Muitas tentativas. Aguarde um minuto.' };
         }
-        const actor = await c.auth.login(body.username, body.password, ip, body.portal ?? 'workspace');
+        const actor = await c.auth.login(body.email, body.password, ip, body.portal ?? 'workspace');
         if (await c.mfa.isEnabled(actor.id)) {
           // Senha certa, falta o segundo fator: devolve um desafio de 5 min que não serve como sessão.
           const challenge = await jwt.sign({ sub: actor.id, typ: 'mfa', exp: Math.floor(Date.now() / 1000) + 300 });
@@ -68,7 +68,7 @@ export const authRoutes = (c: Container, ipLimiter = new IpLimiter(Number(proces
       },
       {
         body: t.Object({
-          username: t.String({ maxLength: 64 }),
+          email: t.String({ minLength: 1, maxLength: 254 }),
           password: t.String({ maxLength: 256 }),
           issueToken: t.Optional(t.Boolean()),
           portal: t.Optional(t.Union([t.Literal('workspace'), t.Literal('platform')])),
@@ -180,7 +180,7 @@ export const authRoutes = (c: Container, ipLimiter = new IpLimiter(Number(proces
         return { error: 'Conta indisponível' };
       }
       return startSession(actor);
-    }, { body: t.Object({ token: t.String({ maxLength: 64 }), username: t.String({ maxLength: 32 }), name: t.String({ maxLength: 80 }), password: t.String({ minLength: 12, maxLength: 256 }) }) })
+    }, { body: t.Object({ token: t.String({ maxLength: 64 }), name: t.String({ maxLength: 80 }), password: t.String({ minLength: 12, maxLength: 256 }) }) })
     .post('/logout', ({ cookie, set }) => {
       set.headers['Clear-Site-Data'] = '"cache"';
       cookie[SESSION_COOKIE].set({ value: '', path: c.config.basePath || '/', maxAge: 0, httpOnly: true, sameSite: 'strict', secure: c.config.isProd });

@@ -13,7 +13,6 @@
   "login.title": "Accès à la gestion des clients",
   "login.skipToForm": "Aller au formulaire de connexion",
   "login.subtitle": "Utilisez le compte créé par votre administrateur.",
-  "login.username": "Identifiant",
   "login.password": "Mot de passe",
   "login.showPassword": "Afficher le mot de passe",
   "login.submit": "Se connecter",
@@ -393,8 +392,8 @@
   "login.linkInvalid": "Lien invalide ou expiré. Demandez-en un autre.",
   "login.or": "ou",
   "login.withEmail": "Se connecter par lien e-mail",
-  "login.withPassword": "Se connecter avec identifiant et mot de passe",
+  "login.withPassword": "Se connecter avec une adresse e-mail et un mot de passe",
   "settings.email": "E-mail",
-  "settings.emailHint": "Sert à se connecter par lien e-mail, sans mot de passe.",
+  "settings.emailHint": "Adresse utilisée pour se connecter avec un mot de passe ou un lien.",
   "settings.emailSaved": "E-mail enregistré"
 }

@@ -58,24 +58,23 @@ if (import.meta.main) {
     ['enterprise.demo', 'Conta Enterprise', 'ENTERPRISE'],
     ['trial.demo', 'Conta em Trial', 'FREE'],
   ] as const;
-  for (const [username, name, plan] of accounts) {
-    await c.users.create(root, { username, name, role: Role.Admin, password, plan }).catch(() => {});
+  const demoEmail = (login: string) => login + '@bahtech.test';
+  const byLogin = (login: string) => list().then((all) => all.find((user) =>
+    user.email === demoEmail(login) || user.email === login + '@legacy.bahtech.invalid'));
+  for (const [login, name, plan] of accounts) {
+    if (await byLogin(login)) continue;
+    await c.users.create(root, { email: demoEmail(login), name, role: Role.Admin, password, plan }).catch(() => {});
   }
-  const byName = (u: string) => list().then((all) => all.find((x) => x.username === u));
-  const trial = await byName('trial.demo');
+  const trial = await byLogin('trial.demo');
   if (trial && !trial.trialPlan) await c.billing.grantTrial(root, trial.id, 'PRO', 14);
-  const ent = await byName('enterprise.demo');
+  const ent = await byLogin('enterprise.demo');
   if (ent) {
     if (ent.releaseChannel === 'default') await c.users.setChannel(root, ent.id, 'canary');
     const owner = { id: ent.id, name: ent.name, role: Role.Admin };
-    for (const [username, name, role] of [['moderador.demo', 'Moderador Demo', Role.Moderator], ['leitor.demo', 'Leitor Demo', Role.Viewer]] as const) {
-      await c.users.create(owner, { username, name, role, password }).catch(() => {});
+    for (const [login, name, role] of [['moderador.demo', 'Moderador Demo', Role.Moderator], ['leitor.demo', 'Leitor Demo', Role.Viewer]] as const) {
+      if (await byLogin(login)) continue;
+      await c.users.create(owner, { email: demoEmail(login), name, role, password }).catch(() => {});
     }
-  }
-  // E-mail de demonstração para o link mágico (domínio .test: com MAIL_PROVIDER=log o link aparece no log do container).
-  for (const u of await list()) {
-    if (!u.username.endsWith('.demo') || (await c.users.emailOf(u.id))) continue;
-    await c.users.setOwnEmail({ id: u.id, name: u.name, role: u.role }, `${u.username}@bahtech.test`).catch(() => {});
   }
   console.log('seed: contas free.demo, pro.demo, enterprise.demo (canal canary), trial.demo (Pro por 14 dias), moderador.demo e leitor.demo');
   await c.close();

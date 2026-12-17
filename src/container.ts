@@ -100,7 +100,7 @@ export async function buildContainer(config: Config, overrides: { cep?: CepLooku
     new MagicLinkService(users, store, outbox, audit, (id) => auth.resolve(id), { publicUrl: config.publicUrl, minutes: config.mail.magicLinkMinutes });
   const trialSignup = (users: UserRepository, store: TrialSignupStore, outbox: EmailOutbox, audit: AuditLog, billing: BillingService, auth: AuthService) =>
     new TrialSignupService(users, store, outbox, audit, {
-      publicUrl: config.publicUrl, minutes: config.mail.magicLinkMinutes, reservedUsername: auth.superAdminUsername,
+      publicUrl: config.publicUrl, minutes: config.mail.magicLinkMinutes, reservedEmail: auth.superAdminEmail,
       policy: () => config.mail.provider === 'disabled' ? Promise.resolve(null) : billing.publicTrial(),
     });
   if (config.persistence === 'memory') {
@@ -130,7 +130,7 @@ export async function buildContainer(config: Config, overrides: { cep?: CepLooku
       flags,
       metrics,
       system: new SystemService({ container: () => cgroup.sample(), databases: async () => [] }, metrics, info),
-      users: new UserService(userRepo, audit, { reserved: [config.superAdmin.username], trialPolicy: () => billing.signupTrial(), onEntitlementChange: () => flags.emit(null) }),
+      users: new UserService(userRepo, audit, { reserved: [auth.superAdminEmail], trialPolicy: () => billing.signupTrial(), onEntitlementChange: () => flags.emit(null) }),
       ping: async () => true,
       close: async () => {},
     };
@@ -165,7 +165,7 @@ export async function buildContainer(config: Config, overrides: { cep?: CepLooku
     cep,
     auth,
     customers,
-    users: new UserService(userRepo, audit, { reserved: [config.superAdmin.username], trialPolicy: () => billing.signupTrial(), onEntitlementChange: () => flags.emit(null) }),
+    users: new UserService(userRepo, audit, { reserved: [auth.superAdminEmail], trialPolicy: () => billing.signupTrial(), onEntitlementChange: () => flags.emit(null) }),
     ping: async () => (await pool.query('SELECT 1')).rowCount === 1,
     close: async () => {
       outbox.stop();

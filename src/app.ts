@@ -130,8 +130,14 @@ export function createApp(c: Container, opts: { webDist?: string } = {}) {
     .use(
       openapi({
         path: '/api/docs',
+        scalar: { url: `${c.config.basePath}/api/docs/json` },
         documentation: {
-          info: { title: 'Bahtech Clientes API', version: c.config.version.version },
+          info: {
+            title: 'Bahtech Clientes API',
+            description: 'Referência da API HTTP do Bahtech.',
+            version: c.config.version.version,
+          },
+          servers: [{ url: c.config.basePath || '/' }],
           components: { securitySchemes: { bearer: { type: 'http', scheme: 'bearer' } } },
         },
       }),

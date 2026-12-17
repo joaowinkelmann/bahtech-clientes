@@ -13,7 +13,6 @@
   "login.title": "登录客户管理系统",
   "login.skipToForm": "跳转至登录表单",
   "login.subtitle": "请使用管理员为你创建的账号。",
-  "login.username": "用户名",
   "login.password": "密码",
   "login.showPassword": "显示密码",
   "login.submit": "登录",
@@ -393,8 +392,8 @@
   "login.linkInvalid": "链接无效或已过期，请重新获取。",
   "login.or": "或",
   "login.withEmail": "使用邮箱链接登录",
-  "login.withPassword": "使用用户名和密码登录",
+  "login.withPassword": "使用邮箱和密码登录",
   "settings.email": "邮箱",
-  "settings.emailHint": "用于通过邮箱链接免密码登录。",
+  "settings.emailHint": "用于通过密码或链接登录的电子邮件地址。",
   "settings.emailSaved": "邮箱已保存"
 }

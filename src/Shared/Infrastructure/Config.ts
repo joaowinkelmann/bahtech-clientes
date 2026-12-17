@@ -21,7 +21,7 @@ export interface Config {
   mail: { provider: 'log' | 'resend' | 'disabled'; from: string; resendApiKey: string; magicLinkMinutes: number };
   payments: { provider: 'mercadopago' | 'fake' | 'disabled'; accessToken: string; publicKey: string; webhookSecret: string };
   jwtTtlMinutes: number;
-  superAdmin: { username: string; password: string };
+  superAdmin: { email: string; password: string };
   corsOrigins: string[];
   cepProviderUrl: string;
   version: { version: string; commit: string; builtAt: string; environment: string };
@@ -76,7 +76,7 @@ export function loadConfig(): Config {
       resetSuperadmin: env('SUPERADMIN_MFA_RESET', 'false') === 'true',
     },
     jwtTtlMinutes: Number(env('JWT_TTL_MINUTES', '480')),
-    superAdmin: { username: env('SUPERADMIN_USERNAME', '')!, password: env('SUPERADMIN_PASSWORD', '')! },
+    superAdmin: { email: env('SUPERADMIN_EMAIL', '')!, password: env('SUPERADMIN_PASSWORD', '')! },
     corsOrigins: (env('CORS_ORIGINS', '') ?? '').split(',').filter(Boolean),
     cepProviderUrl: env('CEP_PROVIDER_URL', 'https://viacep.com.br/ws')!,
     version: {

@@ -21,7 +21,7 @@ export const userRoutes = (c: Container) =>
       },
       {
         body: t.Object({
-          username: t.String({ maxLength: 64 }),
+          email: t.String({ minLength: 1, maxLength: 254 }),
           name: t.String({ maxLength: 120 }),
           password: t.String({ maxLength: 256 }),
           role: t.Union([t.Literal(Role.Admin), t.Literal(Role.Moderator), t.Literal(Role.Viewer)]),

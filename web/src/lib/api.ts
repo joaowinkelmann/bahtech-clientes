@@ -65,7 +65,7 @@ async function req<R extends Endpoint>(
 export const api = {
   version: () => req<Routes['version']['get']>('GET', '/api/version'),
   me: () => req<Routes['auth']['me']['get']>('GET', '/api/auth/me'),
-  login: (username: string, password: string, portal: 'workspace' | 'platform' = 'workspace') => req<Routes['auth']['login']['post']>('POST', '/api/auth/login', { username, password, portal }),
+  login: (email: string, password: string, portal: 'workspace' | 'platform' = 'workspace') => req<Routes['auth']['login']['post']>('POST', '/api/auth/login', { email, password, portal }),
   accessInfo: () => req<Routes['access']['info']['get']>('GET', '/api/access/info'),
   accessKeys: () => req<Routes['access']['keys']['get']>('GET', '/api/access/keys'),
   createKey: (name: string, scopes: string[], expiresInDays: number | null) => req<Routes['access']['keys']['post']>('POST', '/api/access/keys', { name, scopes, expiresInDays }),
@@ -78,7 +78,7 @@ export const api = {
     req<Routes['auth']['trial']['complete']['post']>('POST', '/api/auth/trial/complete', body),
   requestMagicLink: (email: string) => req<Routes['auth']['magic-link']['post']>('POST', '/api/auth/magic-link', { email }),
   verifyMagicLink: (token: string) => req<Routes['auth']['magic-link']['verify']['post']>('POST', '/api/auth/magic-link/verify', { token }),
-  setEmail: (email: string | null) => req<Routes['me']['email']['put']>('PUT', '/api/me/email', { email }),
+  setEmail: (email: string) => req<Routes['me']['email']['put']>('PUT', '/api/me/email', { email }),
   mfaLogin: (challenge: string, code: string) => req<Routes['auth']['mfa']['post']>('POST', '/api/auth/mfa', { challenge, code }),
   mfaStatus: () => req<Routes['auth']['mfa']['status']['get']>('GET', '/api/auth/mfa/status'),
   mfaEnroll: () => req<Routes['auth']['mfa']['enroll']['post']>('POST', '/api/auth/mfa/enroll'),

@@ -13,7 +13,6 @@
   "login.title": "顧客管理へのログイン",
   "login.skipToForm": "ログインフォームへ移動",
   "login.subtitle": "管理者が作成したアカウントを使ってください。",
-  "login.username": "ユーザー名",
   "login.password": "パスワード",
   "login.showPassword": "パスワードを表示",
   "login.submit": "ログイン",
@@ -393,8 +392,8 @@
   "login.linkInvalid": "リンクが無効か期限切れです。もう一度リクエストしてください。",
   "login.or": "または",
   "login.withEmail": "メールのリンクでログイン",
-  "login.withPassword": "ユーザー名とパスワードでログイン",
+  "login.withPassword": "メールアドレスとパスワードでログイン",
   "settings.email": "メールアドレス",
-  "settings.emailHint": "パスワードなしでメールのリンクからログインするために使います。",
+  "settings.emailHint": "パスワードまたはリンクでのログインに使うメールアドレスです。",
   "settings.emailSaved": "メールアドレスを保存しました"
 }

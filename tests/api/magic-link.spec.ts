@@ -13,9 +13,9 @@ const linkToken = () => {
 
 beforeAll(async () => {
   api = await setup({ mailer });
-  const root = await api.login(SUPER.username, SUPER.password);
-  await api.call('POST', '/api/users', { token: root, body: { username: 'ana', name: 'Ana', role: 'ADMIN', password: 'senha-forte-123' } });
-  admin = await api.login('ana', 'senha-forte-123');
+  const root = await api.login(SUPER.email, SUPER.password);
+  await api.call('POST', '/api/users', { token: root, body: { email: 'ana@example.test', name: 'Ana', role: 'ADMIN', password: 'senha-forte-123' } });
+  admin = await api.login('ana@example.test', 'senha-forte-123');
 });
 
 describe('Login por link mágico (API)', () => {
@@ -28,7 +28,7 @@ describe('Login por link mágico (API)', () => {
     expect(r.json.email).toBe('ana@exemplo.com');
     expect((await api.call('GET', '/api/auth/me', { token: admin })).json.email).toBe('ana@exemplo.com');
     expect((await api.call('PUT', '/api/me/email', { token: admin, body: { email: 'sem-arroba' } })).status).toBe(422);
-    const root = await api.login(SUPER.username, SUPER.password);
+    const root = await api.login(SUPER.email, SUPER.password);
     expect((await api.call('PUT', '/api/me/email', { token: root, body: { email: 'root@exemplo.com' } })).status).toBe(403);
   });
 

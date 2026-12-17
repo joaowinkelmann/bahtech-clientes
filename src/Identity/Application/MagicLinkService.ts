@@ -3,7 +3,7 @@ import type { EmailOutbox } from '../../Messaging/Application/EmailOutbox';
 import { magicLinkEmail } from '../../Messaging/Domain/Templates';
 import { newMagicToken, sha256, type MagicLinkStore } from '../Domain/MagicLink';
 import { Role, type Actor } from '../Domain/Role';
-import { normalizeEmail, type UserRepository } from '../Domain/User';
+import { isLegacyEmail, normalizeEmail, type UserRepository } from '../Domain/User';
 import { AuthError } from './AuthService';
 
 export interface MagicLinkOptions {
@@ -37,7 +37,7 @@ export class MagicLinkService {
 
   async request(rawEmail: string, ip: string | null = null): Promise<void> {
     const email = normalizeEmail(rawEmail);
-    if (!email || email.length > 254) return;
+    if (!email || email.length > 254 || isLegacyEmail(email)) return;
     const now = this.now().getTime();
     const window = (this.recent.get(email) ?? []).filter((t) => t > now - 15 * 60_000);
     if (window.length >= (this.opts.perEmail ?? 3)) return;
