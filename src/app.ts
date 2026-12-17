@@ -10,6 +10,7 @@ import type { Container } from './container';
 import { customerRoutes } from './Customers/Interfaces/CustomerRoutes';
 import { authRoutes } from './Identity/Interfaces/AuthRoutes';
 import { userRoutes } from './Identity/Interfaces/UserRoutes';
+import { profileRoutes } from './Identity/Interfaces/ProfileRoutes';
 import { mcpRoutes } from './Mcp/Interfaces/McpRoutes';
 import { toHttpError } from './Shared/Interfaces/Http';
 import { adminRoutes, metricsRoute } from './System/Interfaces/AdminRoutes';
@@ -148,6 +149,7 @@ export function createApp(c: Container, opts: { webDist?: string } = {}) {
     .use(authRoutes(c))
     .use(customerRoutes(c))
     .use(userRoutes(c))
+    .use(profileRoutes(c))
     .use(adminRoutes(c))
     .use(metricsRoute(c))
     .use(oauthRoutes(c))

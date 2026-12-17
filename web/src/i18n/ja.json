@@ -363,5 +363,15 @@
   "consent.redirect": "回答後、{host} に戻ります。",
   "consent.revoke": "「AI を接続」からいつでも取り消せます。",
   "consent.allow": "許可",
-  "consent.deny": "拒否"
+  "consent.deny": "拒否",
+  "settings.title": "アカウント設定",
+  "settings.open": "アカウント設定を開く",
+  "settings.profile": "プロフィール",
+  "settings.preferences": "表示設定",
+  "settings.photoChange": "写真を変更",
+  "settings.photoRemove": "写真を削除",
+  "settings.photoHint": "PNG・JPEG・WebP に対応。写真は正方形に切り抜き、256 px に縮小してから送信します。",
+  "settings.photoSaved": "写真を更新しました",
+  "settings.languageAuto": "自動({name})",
+  "settings.languageHint": "既定ではブラウザの言語に従います。"
 }

@@ -363,5 +363,15 @@
   "consent.redirect": "Dopo la risposta tornerai su {host}.",
   "consent.revoke": "Puoi revocarlo quando vuoi in Collega IA.",
   "consent.allow": "Consenti",
-  "consent.deny": "Nega"
+  "consent.deny": "Nega",
+  "settings.title": "Impostazioni dell'account",
+  "settings.open": "Apri le impostazioni dell'account",
+  "settings.profile": "Profilo",
+  "settings.preferences": "Preferenze",
+  "settings.photoChange": "Cambia foto",
+  "settings.photoRemove": "Rimuovi foto",
+  "settings.photoHint": "PNG, JPEG o WebP. La foto viene ritagliata quadrata e ridotta a 256 px prima dell'invio.",
+  "settings.photoSaved": "Foto aggiornata",
+  "settings.languageAuto": "Automatico ({name})",
+  "settings.languageHint": "Di base segue la lingua del browser."
 }

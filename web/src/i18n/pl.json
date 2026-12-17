@@ -363,5 +363,15 @@
   "consent.redirect": "Po odpowiedzi wrócisz do {host}.",
   "consent.revoke": "Możesz to w każdej chwili cofnąć w Połącz AI.",
   "consent.allow": "Zezwól",
-  "consent.deny": "Odmów"
+  "consent.deny": "Odmów",
+  "settings.title": "Ustawienia konta",
+  "settings.open": "Otwórz ustawienia konta",
+  "settings.profile": "Profil",
+  "settings.preferences": "Preferencje",
+  "settings.photoChange": "Zmień zdjęcie",
+  "settings.photoRemove": "Usuń zdjęcie",
+  "settings.photoHint": "PNG, JPEG lub WebP. Zdjęcie jest przycinane do kwadratu i zmniejszane do 256 px przed wysłaniem.",
+  "settings.photoSaved": "Zdjęcie zaktualizowane",
+  "settings.languageAuto": "Automatycznie ({name})",
+  "settings.languageHint": "Domyślnie używany jest język przeglądarki."
 }

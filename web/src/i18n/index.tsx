@@ -68,9 +68,17 @@ export const initialLocale = (): Locale =>
     typeof navigator !== 'undefined' ? navigator.languages ?? [navigator.language] : [],
   );
 
+/** Idioma do navegador (o que "Automático" usa). */
+export const browserLocale = (): Locale =>
+  detectLocale(null, typeof navigator !== 'undefined' ? navigator.languages ?? [navigator.language] : []);
+
+export type LocalePreference = Locale | 'auto';
+
 interface Ctx {
   locale: Locale;
-  setLocale: (l: Locale) => void;
+  /** 'auto' quando a pessoa não escolheu: segue o navegador. */
+  preference: LocalePreference;
+  setLocale: (l: LocalePreference) => void;
   t: (key: MessageKey, vars?: Vars) => string;
 }
 const I18nContext = createContext<Ctx | null>(null);
@@ -93,16 +101,22 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     else document.documentElement.lang = state.locale;
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const [preference, setPreference] = useState<LocalePreference>(() => {
+    const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('locale') : null;
+    return saved && saved in LOCALES ? (saved as Locale) : 'auto';
+  });
   const setLocale = useCallback(
-    (l: Locale) => {
-      localStorage.setItem('locale', l);
-      void apply(l);
+    (l: LocalePreference) => {
+      if (l === 'auto') localStorage.removeItem('locale');
+      else localStorage.setItem('locale', l);
+      setPreference(l);
+      void apply(l === 'auto' ? browserLocale() : l);
     },
     [apply],
   );
   const value = useMemo(
-    () => ({ locale: state.locale, setLocale, t: (k: MessageKey, v?: Vars) => translate(state.dict, k, v) }),
-    [state, setLocale],
+    () => ({ locale: state.locale, preference, setLocale, t: (k: MessageKey, v?: Vars) => translate(state.dict, k, v) }),
+    [state, preference, setLocale],
   );
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }

@@ -1,10 +1,11 @@
-import { Bot, Download, Gauge, Lock, Sparkles, Moon, Sun, History, Languages, LoaderCircle, LogOut, Pause, Pencil, Play, Plus, Power, RotateCcw, Search, ShieldCheck, X } from 'lucide-react';
+import { Download, Gauge, Lock, Sparkles, Moon, Sun, History, LoaderCircle, Pause, Pencil, Play, Plus, Power, RotateCcw, Search, ShieldCheck, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Console } from './components/Console';
 import { UpgradeDialog } from './components/Upgrade';
-import { ConnectAi, OAuthConsent } from './components/ConnectAi';
+import { OAuthConsent } from './components/ConnectAi';
+import { AccountSettings, Avatar } from './components/AccountSettings';
 import { CustomerForm } from './components/CustomerForm';
-import { I18nProvider, LOCALES, useT, type Locale, type MessageKey } from './i18n';
+import { I18nProvider, useT, type MessageKey } from './i18n';
 import { Dialog, Field, StatusPill, Toasts } from './components/ui';
 import { api, ApiError, url, type Action, type AuditEntry, type Customer, type Session, type Status } from './lib/api';
 import { maskCpf } from './lib/masks';
@@ -43,26 +44,6 @@ export function App() {
     <I18nProvider>
       <Root />
     </I18nProvider>
-  );
-}
-
-function LanguageSwitch() {
-  const { locale, setLocale, t } = useT();
-  return (
-    <label className="btn btn-ghost btn-sm relative" title={t('lang.switch')}>
-      <Languages size={15} />
-      <select
-        aria-label={t('lang.switch')}
-        className="absolute inset-0 cursor-pointer opacity-0"
-        value={locale}
-        onChange={(e) => setLocale(e.target.value as Locale)}
-      >
-        {(Object.entries(LOCALES) as [Locale, string][]).map(([code, name]) => (
-          <option key={code} value={code} lang={code}>{name}</option>
-        ))}
-      </select>
-      <span className="code uppercase">{locale.slice(0, 2)}</span>
-    </label>
   );
 }
 
@@ -133,7 +114,6 @@ function Login({ onLogin }: { onLogin: (s: Session) => void }) {
             <img src="./icon.svg" alt="" className="size-8" />
             <span className="text-[15px] font-semibold tracking-[-0.01em]">{t('app.name')}</span>
           </span>
-          <LanguageSwitch />
         </div>
         <h1 className="text-[22px] font-semibold tracking-[-0.02em]">{t(challenge ? 'mfa.loginTitle' : 'login.title')}</h1>
         <p className="mt-1 text-ink-2">{t(challenge ? 'mfa.loginSubtitle' : 'login.subtitle')}</p>
@@ -171,7 +151,7 @@ function Backoffice({ session, onLogout, onRefresh }: { session: Session; onLogo
   const { t } = useT();
   const [consoleOpen, setConsoleOpen] = useState(false);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
-  const [connectOpen, setConnectOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   // Volta do /oauth/authorize: a SPA mostra o consentimento (depois do login, se precisou).
   const [consentId, setConsentId] = useState(() => location.hash.match(/^#authorize=([\w-]{16,80})$/)?.[1] ?? null);
   const isAccount = session.actor.role === 'ADMIN';
@@ -255,11 +235,6 @@ function Backoffice({ session, onLogout, onRefresh }: { session: Session; onLogo
           <span className="text-[15px] font-semibold tracking-[-0.01em]">{t('app.name')}</span>
         </div>
         <div className="flex items-center gap-2">
-          {session.actor.role !== 'SUPERADMIN' && (
-            <button className="btn btn-ghost btn-sm" onClick={() => setConnectOpen(true)} aria-label={t('connect.title')}>
-              <Bot size={15} /> <span className="hidden lg:inline">{t('connect.title')}</span>
-            </button>
-          )}
           {session.actor.role === 'SUPERADMIN' && (
             <button className="btn btn-ghost btn-sm" onClick={() => setConsoleOpen(true)}>
               <Gauge size={15} /> <span className="hidden sm:inline">{t('header.console')}</span>
@@ -270,7 +245,6 @@ function Backoffice({ session, onLogout, onRefresh }: { session: Session; onLogo
               <Sparkles size={15} /> <span className="hidden sm:inline">{t('header.upgrade')}</span>
             </button>
           )}
-          <LanguageSwitch />
           <button
             className="btn btn-ghost btn-sm"
             onClick={() => (darkAllowed ? toggle() : isAccount ? setUpgradeOpen(true) : toast(t('theme.locked')))}
@@ -280,23 +254,21 @@ function Backoffice({ session, onLogout, onRefresh }: { session: Session; onLogo
             {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
             {!darkAllowed && <Lock size={11} className="-ml-1 text-ink-3" />}
           </button>
-          <span className="hidden text-right leading-tight sm:block">
-            <span className="block text-[13px] font-medium">{session.actor.name}</span>
-            <span className="inline-flex items-center gap-1 text-[12px] text-ink-3">
-              {session.actor.role === 'SUPERADMIN' && <ShieldCheck size={12} />} {t(`role.${session.actor.role}`)}
-              {session.actor.role !== 'SUPERADMIN' && <> · <span className="font-medium text-brand-ink">{t(`plan.${session.plan}`)}</span></>}
-              {session.actor.channel === 'canary' && <> · <span className="font-medium text-warn">{t('channel.badge.canary')}</span></>}
-            </span>
-          </span>
           <button
-            className="btn btn-ghost btn-sm"
-            onClick={async () => {
-              await api.logout().catch(() => {});
-              onLogout();
-            }}
-            aria-label={t('header.logout')}
+            className="ml-1 flex items-center gap-2.5 rounded-full py-0.5 pr-0.5 pl-0.5 text-left transition-colors hover:bg-idle-soft sm:pl-3"
+            onClick={() => setSettingsOpen(true)}
+            aria-label={t('settings.open')}
+            aria-haspopup="dialog"
           >
-            <LogOut size={15} /> <span className="hidden sm:inline">{t('header.logout')}</span>
+            <span className="hidden text-right leading-tight sm:block">
+              <span className="block text-[13px] font-medium">{session.actor.name}</span>
+              <span className="inline-flex items-center gap-1 text-[12px] text-ink-3">
+                {session.actor.role === 'SUPERADMIN' && <ShieldCheck size={12} />} {t(`role.${session.actor.role}`)}
+                {session.actor.role !== 'SUPERADMIN' && <> · <span className="font-medium text-brand-ink">{t(`plan.${session.plan}`)}</span></>}
+                {session.actor.channel === 'canary' && <> · <span className="font-medium text-warn">{t('channel.badge.canary')}</span></>}
+              </span>
+            </span>
+            <Avatar session={session} size={34} />
           </button>
         </div>
       </header>
@@ -473,7 +445,7 @@ function Backoffice({ session, onLogout, onRefresh }: { session: Session; onLogo
       <HistorySheet customer={historyOf} onClose={() => setHistoryOf(null)} />
       {session.actor.role === 'SUPERADMIN' && <Console open={consoleOpen} onClose={() => setConsoleOpen(false)} toast={toast} />}
       {isAccount && <UpgradeDialog open={upgradeOpen} onClose={() => setUpgradeOpen(false)} onUpgraded={onRefresh} toast={toast} />}
-      {session.actor.role !== 'SUPERADMIN' && <ConnectAi open={connectOpen} onClose={() => setConnectOpen(false)} toast={toast} />}
+      <AccountSettings open={settingsOpen} onClose={() => setSettingsOpen(false)} session={session} onRefresh={onRefresh} onLogout={onLogout} toast={toast} />
       {consentId && <OAuthConsent id={consentId} onDone={() => setConsentId(null)} toast={toast} />}
       <Toasts items={toasts} />
     </div>

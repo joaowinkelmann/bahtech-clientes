@@ -363,5 +363,15 @@
   "consent.redirect": "After you answer, you'll go back to {host}.",
   "consent.revoke": "You can revoke it any time in Connect AI.",
   "consent.allow": "Allow",
-  "consent.deny": "Deny"
+  "consent.deny": "Deny",
+  "settings.title": "Account settings",
+  "settings.open": "Open account settings",
+  "settings.profile": "Profile",
+  "settings.preferences": "Preferences",
+  "settings.photoChange": "Change photo",
+  "settings.photoRemove": "Remove photo",
+  "settings.photoHint": "PNG, JPEG or WebP. The photo is cropped square and resized to 256 px before upload.",
+  "settings.photoSaved": "Photo updated",
+  "settings.languageAuto": "Automatic ({name})",
+  "settings.languageHint": "By default it follows your browser's language."
 }

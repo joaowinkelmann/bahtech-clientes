@@ -363,5 +363,15 @@
   "consent.redirect": "Nach Ihrer Antwort geht es zurück zu {host}.",
   "consent.revoke": "Sie können den Zugriff jederzeit unter KI verbinden widerrufen.",
   "consent.allow": "Erlauben",
-  "consent.deny": "Ablehnen"
+  "consent.deny": "Ablehnen",
+  "settings.title": "Kontoeinstellungen",
+  "settings.open": "Kontoeinstellungen öffnen",
+  "settings.profile": "Profil",
+  "settings.preferences": "Einstellungen",
+  "settings.photoChange": "Foto ändern",
+  "settings.photoRemove": "Foto entfernen",
+  "settings.photoHint": "PNG, JPEG oder WebP. Das Foto wird quadratisch zugeschnitten und vor dem Hochladen auf 256 px verkleinert.",
+  "settings.photoSaved": "Foto aktualisiert",
+  "settings.languageAuto": "Automatisch ({name})",
+  "settings.languageHint": "Standardmäßig wird die Sprache des Browsers verwendet."
 }

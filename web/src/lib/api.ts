@@ -31,6 +31,8 @@ export interface Session {
   permissions: string[];
   flags: Record<string, boolean>;
   plan: Plan;
+  /** URL versionada da foto de perfil, ou null (mostra as iniciais). */
+  avatar: string | null;
 }
 
 export type Plan = 'FREE' | 'PRO' | 'ENTERPRISE';
@@ -92,6 +94,13 @@ export const api = {
   mfaConfirm: (code: string) => req<{ recoveryCodes: string[] }>('POST', '/api/auth/mfa/confirm', { code }),
   mfaDisable: (code: string) => req<{ ok: true }>('POST', '/api/auth/mfa/disable', { code }),
   logout: () => req('POST', '/api/auth/logout'),
+  setAvatar: async (image: Blob): Promise<{ avatar: string | null }> => {
+    const res = await fetch(url('/api/me/avatar'), { method: 'PUT', credentials: 'same-origin', headers: { 'content-type': image.type }, body: image });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new ApiError(json.error ?? 'Falha na comunicação com o servidor', res.status, json.details ?? []);
+    return json;
+  },
+  removeAvatar: () => req<{ avatar: null }>('DELETE', '/api/me/avatar'),
   list: (q: Record<string, string | number | undefined>) => {
     const p = new URLSearchParams();
     for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== '') p.set(k, String(v));

@@ -14,6 +14,9 @@ import { MfaService } from './Identity/Application/MfaService';
 import { InMemoryMfaStore } from './Identity/Infrastructure/InMemoryMfaStore';
 import { DrizzleMfaStore } from './Identity/Infrastructure/DrizzleMfaStore';
 import type { MfaStore } from './Identity/Domain/Mfa';
+import { AvatarService } from './Identity/Application/AvatarService';
+import { InMemoryAvatarStore } from './Identity/Infrastructure/InMemoryAvatarStore';
+import { DrizzleAvatarStore } from './Identity/Infrastructure/DrizzleAvatarStore';
 import { FlagdProvider } from '@openfeature/flagd-provider';
 import { FlagService } from './Flags/Application/FlagService';
 import { DrizzleFlagStore } from './Flags/Infrastructure/DrizzleFlagStore';
@@ -46,6 +49,7 @@ export interface Container {
   flags: FlagService;
   billing: BillingService;
   mfa: MfaService;
+  avatars: AvatarService;
   access: AccessService;
   gateway: PaymentGateway;
   system: SystemService;
@@ -81,6 +85,7 @@ export async function buildContainer(config: Config, overrides: { cep?: CepLooku
     return {
       access,
       mfa,
+      avatars: new AvatarService(new InMemoryAvatarStore(), audit),
       billing,
       gateway,
       config,
@@ -109,6 +114,7 @@ export async function buildContainer(config: Config, overrides: { cep?: CepLooku
   return {
     access,
     mfa,
+    avatars: new AvatarService(new DrizzleAvatarStore(db), audit),
     billing,
     gateway,
     config,

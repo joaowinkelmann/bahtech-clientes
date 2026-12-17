@@ -363,5 +363,15 @@
   "consent.redirect": "Na je antwoord ga je terug naar {host}.",
   "consent.revoke": "Je kunt dit altijd intrekken via AI verbinden.",
   "consent.allow": "Toestaan",
-  "consent.deny": "Weigeren"
+  "consent.deny": "Weigeren",
+  "settings.title": "Accountinstellingen",
+  "settings.open": "Accountinstellingen openen",
+  "settings.profile": "Profiel",
+  "settings.preferences": "Voorkeuren",
+  "settings.photoChange": "Foto wijzigen",
+  "settings.photoRemove": "Foto verwijderen",
+  "settings.photoHint": "PNG, JPEG of WebP. De foto wordt vierkant bijgesneden en vóór het uploaden verkleind tot 256 px.",
+  "settings.photoSaved": "Foto bijgewerkt",
+  "settings.languageAuto": "Automatisch ({name})",
+  "settings.languageHint": "Standaard volgt dit de taal van je browser."
 }

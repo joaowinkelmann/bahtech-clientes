@@ -1,4 +1,10 @@
-import { bigint, bigserial, boolean, integer, jsonb, smallint, pgEnum, pgTable, text, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';
+import { bigint, bigserial, boolean, customType, integer, jsonb, smallint, pgEnum, pgTable, text, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';
+
+const bytea = customType<{ data: Uint8Array; driverData: Buffer }>({
+  dataType: () => 'bytea',
+  toDriver: (v) => Buffer.from(v),
+  fromDriver: (v) => new Uint8Array(v),
+});
 
 export const customerStatus = pgEnum('customer_status', ['PENDING', 'ACTIVE', 'SUSPENDED', 'INACTIVE']);
 export const userRole = pgEnum('user_role', ['ADMIN', 'MODERATOR', 'VIEWER']);
@@ -100,6 +106,13 @@ export const mfaFactors = pgTable('mfa_factors', {
   lastStep: bigint('last_step', { mode: 'number' }).notNull(),
   recoveryHashes: text('recovery_hashes').array().notNull(),
   enabledAt: timestamp('enabled_at', { withTimezone: true }),
+});
+
+export const userAvatars = pgTable('user_avatars', {
+  subject: varchar('subject', { length: 64 }).primaryKey(),
+  contentType: varchar('content_type', { length: 16 }).notNull(),
+  bytes: bytea('bytes').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
 });
 
 export const oauthClients = pgTable('oauth_clients', {

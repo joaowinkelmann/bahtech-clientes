@@ -8,8 +8,11 @@ import { Dialog, Field } from './ui';
 type Info = Awaited<ReturnType<typeof api.accessInfo>>;
 const EXPIRY = [30, 90, 365, null] as const;
 
-/** "Conectar IA": escolhe o cliente (Claude, Gemini, Codex, Cursor, VS Code), o modo (OAuth ou API key) e copia o comando. */
-export function ConnectAi(props: { open: boolean; onClose: () => void; toast: (text: string, tone?: 'ok' | 'error') => void }) {
+/**
+ * "Conectar IA" (seção das configurações da conta): escolhe o cliente (Claude, Gemini, Codex, Cursor, VS Code),
+ * o modo (OAuth ou API key) e copia o comando. Carrega os dados quando a seção fica ativa.
+ */
+export function ConnectAiPanel(props: { active: boolean; toast: (text: string, tone?: 'ok' | 'error') => void }) {
   const { t } = useT();
   const [info, setInfo] = useState<Info | null>(null);
   const [client, setClient] = useState<ClientId>('claude-code');
@@ -19,14 +22,15 @@ export function ConnectAi(props: { open: boolean; onClose: () => void; toast: (t
 
   const loadKeys = useCallback(() => api.accessKeys().then(setKeys).catch(() => {}), []);
   useEffect(() => {
-    if (!props.open) return;
+    if (!props.active) return;
     setNewToken(null);
     api.accessInfo().then(setInfo).catch(() => props.toast(t('common.failed'), 'error'));
     void loadKeys();
-  }, [props.open]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [props.active]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <Dialog open={props.open} onClose={props.onClose} wide title={t('connect.title')} description={t('connect.subtitle')}>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+      <p className="text-[13px] text-ink-2">{t('connect.subtitle')}</p>
       {!info ? (
         <LoaderCircle className="animate-spin text-ink-3" />
       ) : !info.allowed ? (
@@ -72,7 +76,7 @@ export function ConnectAi(props: { open: boolean; onClose: () => void; toast: (t
           }} />
         </div>
       )}
-    </Dialog>
+    </div>
   );
 }
 

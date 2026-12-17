@@ -363,5 +363,15 @@
   "consent.redirect": "Après votre réponse, vous reviendrez sur {host}.",
   "consent.revoke": "Vous pouvez révoquer l'accès à tout moment dans Connecter une IA.",
   "consent.allow": "Autoriser",
-  "consent.deny": "Refuser"
+  "consent.deny": "Refuser",
+  "settings.title": "Paramètres du compte",
+  "settings.open": "Ouvrir les paramètres du compte",
+  "settings.profile": "Profil",
+  "settings.preferences": "Préférences",
+  "settings.photoChange": "Changer la photo",
+  "settings.photoRemove": "Supprimer la photo",
+  "settings.photoHint": "PNG, JPEG ou WebP. La photo est recadrée en carré et réduite à 256 px avant l'envoi.",
+  "settings.photoSaved": "Photo mise à jour",
+  "settings.languageAuto": "Automatique ({name})",
+  "settings.languageHint": "Par défaut, la langue du navigateur est utilisée."
 }

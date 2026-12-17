@@ -363,5 +363,15 @@
   "consent.redirect": "答复后你将回到 {host}。",
   "consent.revoke": "你可以随时在「连接 AI」中撤销。",
   "consent.allow": "允许",
-  "consent.deny": "拒绝"
+  "consent.deny": "拒绝",
+  "settings.title": "账户设置",
+  "settings.open": "打开账户设置",
+  "settings.profile": "个人资料",
+  "settings.preferences": "偏好设置",
+  "settings.photoChange": "更换头像",
+  "settings.photoRemove": "移除头像",
+  "settings.photoHint": "支持 PNG、JPEG 或 WebP。上传前会裁成正方形并缩小到 256 px。",
+  "settings.photoSaved": "头像已更新",
+  "settings.languageAuto": "自动({name})",
+  "settings.languageHint": "默认跟随浏览器语言。"
 }
