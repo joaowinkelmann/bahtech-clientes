@@ -180,7 +180,7 @@ export const authRoutes = (c: Container, ipLimiter = new IpLimiter(Number(proces
         return { error: 'Conta indisponível' };
       }
       return startSession(actor);
-    }, { body: t.Object({ token: t.String({ maxLength: 64 }), username: t.String({ maxLength: 32 }), name: t.String({ maxLength: 80 }), password: t.Optional(t.String({ maxLength: 256 })) }) })
+    }, { body: t.Object({ token: t.String({ maxLength: 64 }), username: t.String({ maxLength: 32 }), name: t.String({ maxLength: 80 }), password: t.String({ minLength: 12, maxLength: 256 }) }) })
     .post('/logout', ({ cookie, set }) => {
       set.headers['Clear-Site-Data'] = '"cache"';
       cookie[SESSION_COOKIE].set({ value: '', path: c.config.basePath || '/', maxAge: 0, httpOnly: true, sameSite: 'strict', secure: c.config.isProd });

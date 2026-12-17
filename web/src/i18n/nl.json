@@ -1,4 +1,6 @@
 {
+  "trial.confirmPassword": "Wachtwoord bevestigen",
+  "trial.passwordMismatch": "De wachtwoorden komen niet overeen.",
   "flags.search": "Featureflags zoeken",
   "flags.noMatch": "Geen flags gevonden",
   "billing.summary": "Financieel overzicht",

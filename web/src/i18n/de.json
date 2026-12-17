@@ -1,4 +1,6 @@
 {
+  "trial.confirmPassword": "Passwort bestätigen",
+  "trial.passwordMismatch": "Die Passwörter stimmen nicht überein.",
   "flags.search": "Feature Flags suchen",
   "flags.noMatch": "Keine Flags gefunden",
   "billing.summary": "Finanzübersicht",

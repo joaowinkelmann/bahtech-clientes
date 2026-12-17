@@ -1,4 +1,6 @@
 {
+  "trial.confirmPassword": "Conferma password",
+  "trial.passwordMismatch": "Le password non coincidono.",
   "flags.search": "Cerca feature flag",
   "flags.noMatch": "Nessun flag trovato",
   "billing.summary": "Riepilogo finanziario",

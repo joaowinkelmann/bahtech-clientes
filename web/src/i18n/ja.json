@@ -1,4 +1,6 @@
 {
+  "trial.confirmPassword": "パスワードの確認",
+  "trial.passwordMismatch": "パスワードが一致しません。",
   "flags.search": "機能フラグを検索",
   "flags.noMatch": "フラグが見つかりません",
   "billing.summary": "収支の概要",

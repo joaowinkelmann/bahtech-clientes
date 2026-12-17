@@ -1,4 +1,6 @@
 {
+  "trial.confirmPassword": "Confirmer le mot de passe",
+  "trial.passwordMismatch": "Les mots de passe ne correspondent pas.",
   "flags.search": "Rechercher des feature flags",
   "flags.noMatch": "Aucun flag trouvé",
   "billing.summary": "Aperçu financier",

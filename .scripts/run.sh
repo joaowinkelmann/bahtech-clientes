@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 # Deploy com backup da imagem anterior, healthcheck por versão e rollback automático.
-# Mesmo padrão dos outros projetos na minuano (wiicode/portfolio).
 set -Eeuo pipefail
 
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

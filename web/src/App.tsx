@@ -148,6 +148,7 @@ function Login({ platform, magicToken, onLogin }: { platform: boolean; magicToke
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [passwordVisible, setPasswordVisible] = useState(false);
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [email, setEmail] = useState('');
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -216,7 +217,11 @@ function Login({ platform, magicToken, onLogin }: { platform: boolean; magicToke
                   return;
                 }
                 if (trialStep === 'complete' && trialToken) {
-                  return onLogin(await api.completeTrial({ token: trialToken, name: trialName, username, password: password || undefined }));
+                  if (!passwordVisible && password !== confirmPassword) {
+                    setError(t('trial.passwordMismatch'));
+                    return;
+                  }
+                  return onLogin(await api.completeTrial({ token: trialToken, name: trialName, username, password }));
                 }
                 if (challenge) return onLogin(await api.mfaLogin(challenge, code));
                 if (mode === 'email') {
@@ -254,9 +259,17 @@ function Login({ platform, magicToken, onLogin }: { platform: boolean; magicToke
                         <Field label={t('login.username')}>
                           <input className="input" type="text" autoComplete="username" minLength={3} maxLength={32} value={username} onChange={(e) => setUsername(e.target.value)} required />
                         </Field>
-                        <Field label={t('login.password')} optional>
-                          <input className="input" type="password" autoComplete="new-password" minLength={12} maxLength={256} value={password} onChange={(e) => setPassword(e.target.value)} />
-                        </Field>
+                        <div className="relative">
+                          <Field label={t('login.password')}>
+                            <input id="trial-password" className="input pr-12" type={passwordVisible ? 'text' : 'password'} autoComplete="new-password" minLength={12} maxLength={256} value={password} onChange={(e) => setPassword(e.target.value)} required />
+                          </Field>
+                          <button type="button" className="btn btn-ghost absolute right-0 bottom-0 size-11 p-0" aria-label={t('login.showPassword')} aria-pressed={passwordVisible} aria-controls="trial-password" onClick={() => { setPasswordVisible((visible) => !visible); setError(''); }}>
+                            {passwordVisible ? <EyeOff size={18} aria-hidden /> : <Eye size={18} aria-hidden />}
+                          </button>
+                        </div>
+                        {!passwordVisible && <Field label={t('trial.confirmPassword')}>
+                          <input className="input" type="password" autoComplete="new-password" maxLength={256} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required />
+                        </Field>}
                       </>
                     )}
                     {error && <p className="text-[13px] text-danger" role="alert">{error}</p>}

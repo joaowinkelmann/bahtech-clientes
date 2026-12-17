@@ -41,7 +41,7 @@ export class TrialSignupService {
     }));
   }
 
-  async complete(token: string, input: { username: string; name: string; password?: string }) {
+  async complete(token: string, input: { username: string; name: string; password: string }) {
     if (!/^[\w-]{43}$/.test(token)) throw new DomainError('Link inválido ou expirado', 'token');
     const trial = await this.options.policy();
     if (!trial) throw new ForbiddenError('Avaliação indisponível');
@@ -51,7 +51,7 @@ export class TrialSignupService {
     }
     const name = input.name.trim();
     if (name.length < 2 || name.length > 80) throw new DomainError('Informe um nome de 2 a 80 caracteres', 'name');
-    const passwordHash = await Bun.password.hash(input.password ? validatePassword(input.password) : newMagicToken());
+    const passwordHash = await Bun.password.hash(validatePassword(input.password));
     const now = this.options.now?.() ?? new Date();
     const record = await this.store.complete(sha256(token), now, {
       id: crypto.randomUUID(), username, name, passwordHash, role: Role.Admin, active: true,

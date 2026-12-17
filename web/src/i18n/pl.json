@@ -1,4 +1,6 @@
 {
+  "trial.confirmPassword": "Potwierdź hasło",
+  "trial.passwordMismatch": "Hasła nie są zgodne.",
   "flags.search": "Szukaj flag funkcji",
   "flags.noMatch": "Nie znaleziono flag",
   "billing.summary": "Podsumowanie finansowe",

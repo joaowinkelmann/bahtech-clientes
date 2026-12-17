@@ -1,4 +1,6 @@
 {
+  "trial.confirmPassword": "确认密码",
+  "trial.passwordMismatch": "两次输入的密码不一致。",
   "flags.search": "搜索功能开关",
   "flags.noMatch": "未找到功能开关",
   "billing.summary": "财务概览",
