@@ -1,0 +1,7 @@
+# Regras padrão do gitleaks + exceção para as senhas fictícias usadas nos testes.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Senhas de teste (não são credenciais reais)"
+regexes = ['''^senha-forte-123$''']
