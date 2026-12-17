@@ -172,7 +172,6 @@ export function AccountSettings(props: {
                   </button>
                 )}
               </div>
-              <p className="text-[12.5px] text-ink-3">{t('settings.photoHint')}</p>
               {props.session.actor.role !== 'SUPERADMIN' && <EmailField session={props.session} onRefresh={props.onRefresh} toast={props.toast} />}
             </div>
           )}

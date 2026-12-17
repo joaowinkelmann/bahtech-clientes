@@ -89,6 +89,7 @@ export class CustomerService {
     authorize(actor, 'customers:read');
     const cpf = filter.cpf?.replace(/\D/g, '') || undefined;
     if (cpf && !can(actor.role, 'customers:read_pii')) throw new ForbiddenError('Seu perfil não pode buscar por CPF');
+    if (filter.sortBy === 'cpf') authorize(actor, 'customers:read_pii');
     const page = await this.repo.list({ ...filter, cpf }, workspaceOf(actor));
     return { ...page, items: page.items.map((c) => this.toView(c, actor)) };
   }

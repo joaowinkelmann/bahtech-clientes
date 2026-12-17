@@ -1,4 +1,4 @@
-import { Download, Eye, EyeOff, Lock, LogOut, Mail, MailCheck, Sparkles, Moon, Sun, History, LoaderCircle, Pause, Pencil, Play, Plus, Power, Search, ShieldCheck, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, ChevronsUpDown, Download, Eye, EyeOff, Lock, LogOut, Mail, MailCheck, Sparkles, Moon, Sun, History, LoaderCircle, Pause, Pencil, Play, Plus, Power, Search, ShieldCheck, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Console } from './components/Console';
 import { UpgradeDialog } from './components/Upgrade';
@@ -14,6 +14,7 @@ import { useTheme } from './lib/theme';
 declare const __APP_VERSION__: string;
 
 const PAGE_SIZE = 20;
+const SORT_COLUMNS = ['name', 'cpf', 'phone', 'address'] as const;
 const TABS: (Status | 'ALL')[] = ['ALL', 'PENDING', 'ACTIVE', 'SUSPENDED', 'INACTIVE'];
 
 type Permission = Session['permissions'][number];
@@ -51,9 +52,28 @@ export function App() {
 function Root() {
   const { t } = useT();
   const platform = location.pathname === url('/admin');
+  const [magicToken, setMagicToken] = useState(() => platform ? null : magicFromHash());
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   useEffect(() => {
-    api.me().then(setSession).catch(() => setSession(null));
+    let active = true;
+    const readMagicLink = () => {
+      if (!location.hash.startsWith('#magic=')) return false;
+      const token = platform ? null : magicFromHash();
+      history.replaceState(history.state, '', location.pathname + location.search);
+      if (!token) return false;
+      active = false;
+      setMagicToken(token);
+      setSession(null);
+      return true;
+    };
+    const hasMagicLink = readMagicLink();
+    if (magicToken || hasMagicLink) setSession(null);
+    else api.me().then((result) => { if (active) setSession(result); }).catch(() => { if (active) setSession(null); });
+    window.addEventListener('hashchange', readMagicLink);
+    return () => {
+      active = false;
+      window.removeEventListener('hashchange', readMagicLink);
+    };
   }, []);
   // Tempo real: flags, rollouts, canal e plano mudam sem novo login (SSE + reavaliação da sessão).
   const loggedIn = !!session;
@@ -76,7 +96,7 @@ function Root() {
     };
   }, [loggedIn]);
   if (session === undefined || redirectToPlatform) return <div className="grid min-h-dvh place-items-center text-ink-3" role="status" aria-label={t('app.loading')}><LoaderCircle className="animate-spin" /></div>;
-  if (!session || (platform && session.actor.role !== 'SUPERADMIN')) return <Login platform={platform} onLogin={setSession} />;
+  if (!session || (platform && session.actor.role !== 'SUPERADMIN')) return <Login key={magicToken} platform={platform} magicToken={magicToken} onLogin={(result) => { setMagicToken(null); setSession(result); }} />;
   return (
     <>
       {platform ? <Platform onLogout={() => setSession(null)} /> : <Backoffice session={session} onLogout={() => setSession(null)} onRefresh={() => api.me().then(setSession).catch(() => {})} />}
@@ -116,7 +136,7 @@ function Platform({ onLogout }: { onLogout: () => void }) {
 const magicFromHash = () => location.hash.match(/^#magic=([A-Za-z0-9_-]{20,128})$/)?.[1] ?? null;
 const trialFromHash = () => location.hash.match(/^#trial=([A-Za-z0-9_-]{43})$/)?.[1] ?? null;
 
-function Login({ platform, onLogin }: { platform: boolean; onLogin: (s: Session) => void }) {
+function Login({ platform, magicToken, onLogin }: { platform: boolean; magicToken: string | null; onLogin: (s: Session) => void }) {
   const { t } = useT();
   const [selectedMode, setMode] = useState<'password' | 'email' | null>(null);
   const [magicEnabled, setMagicEnabled] = useState(false);
@@ -132,7 +152,8 @@ function Login({ platform, onLogin }: { platform: boolean; onLogin: (s: Session)
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [checking, setChecking] = useState(() => !platform && !!magicFromHash());
+  const [checking, setChecking] = useState(!!magicToken);
+  const magicVerification = useRef<ReturnType<typeof api.verifyMagicLink> | null>(null);
   const [challenge, setChallenge] = useState<string | null>(null);
   const [code, setCode] = useState('');
   const formRef = useRef<HTMLFormElement>(null);
@@ -145,18 +166,18 @@ function Login({ platform, onLogin }: { platform: boolean; onLogin: (s: Session)
     if (platform) return;
     api.authOptions().then((o) => { setMagicEnabled(o.magicLink); setTrialAvailable(o.trialSignup); }).catch(() => {});
     if (trialToken) history.replaceState(null, '', location.pathname + location.search);
-    const token = magicFromHash();
-    if (!token) return;
-    // Tira o token da barra de endereço antes de qualquer coisa: uso único, não deve ficar no histórico.
-    history.replaceState(null, '', location.pathname + location.search);
-    api
-      .verifyMagicLink(token)
-      .then((r) => ('mfaRequired' in r ? setChallenge(r.challenge) : onLogin(r)))
+    if (!magicToken) return;
+    let active = true;
+    magicVerification.current ??= api.verifyMagicLink(magicToken);
+    magicVerification.current
+      .then((r) => { if (active) 'mfaRequired' in r ? setChallenge(r.challenge) : onLogin(r); })
       .catch(() => {
+        if (!active) return;
         setMode('email');
         setError(t('login.linkInvalid'));
       })
-      .finally(() => setChecking(false));
+      .finally(() => { if (active) setChecking(false); });
+    return () => { active = false; };
   }, []);
 
   const toggle = () => {
@@ -337,6 +358,8 @@ function Backoffice({ session, onLogout, onRefresh }: { session: Session; onLogo
   const [cpf, setCpf] = useState('');
   const [tab, setTab] = useState<Status | 'ALL'>('ALL');
   const [page, setPage] = useState(1);
+  const [sort, setSort] = useState<{ sortBy: typeof SORT_COLUMNS[number]; sortDirection: 'asc' | 'desc' }>({ sortBy: 'name', sortDirection: 'asc' });
+  const listRequest = useRef(0);
   const [data, setData] = useState<{ items: Customer[]; total: number } | null>(null);
   const [stats, setStats] = useState<Record<Status, number> | null>(null);
   const [loading, setLoading] = useState(false);
@@ -358,22 +381,25 @@ function Backoffice({ session, onLogout, onRefresh }: { session: Session; onLogo
   const qCpf = useDebounced(cpf.replace(/\D/g, ''));
 
   const load = useCallback(async () => {
+    const request = ++listRequest.current;
     setLoading(true);
     setLoadError('');
     try {
       const [list, s] = await Promise.all([
-        api.list({ name: qName, cpf: qCpf, status: tab === 'ALL' ? undefined : tab, page, pageSize: PAGE_SIZE }),
+        api.list({ name: qName, cpf: qCpf, status: tab === 'ALL' ? undefined : tab, page, pageSize: PAGE_SIZE, ...sort }),
         api.stats(),
       ]);
+      if (request !== listRequest.current) return;
       setData(list);
       setStats(s);
     } catch (e) {
+      if (request !== listRequest.current) return;
       if (e instanceof ApiError && e.status === 401) return onLogout();
       setLoadError(e instanceof Error ? e.message : t('common.failed'));
     } finally {
-      setLoading(false);
+      if (request === listRequest.current) setLoading(false);
     }
-  }, [qName, qCpf, tab, page, onLogout]);
+  }, [qName, qCpf, tab, page, sort, onLogout]);
 
   useEffect(() => {
     void load();
@@ -529,10 +555,22 @@ function Backoffice({ session, onLogout, onRefresh }: { session: Session; onLogo
             <table className="w-full text-left">
               <thead className="border-b border-line text-[12.5px] text-ink-3">
                 <tr>
-                  <th className="px-4 py-2.5 font-medium">{t('table.name')}</th>
-                  <th className="px-4 py-2.5 font-medium">{t('table.cpf')}</th>
-                  <th className="px-4 py-2.5 font-medium">{t('table.phone')}</th>
-                  <th className="px-4 py-2.5 font-medium">{t('table.address')}</th>
+                  {SORT_COLUMNS.map((column) => {
+                    const selected = sort.sortBy === column;
+                    const Icon = !selected ? ChevronsUpDown : sort.sortDirection === 'asc' ? ChevronUp : ChevronDown;
+                    return (
+                      <th key={column} scope="col" className="px-4 py-2.5 font-medium" aria-sort={selected ? (sort.sortDirection === 'asc' ? 'ascending' : 'descending') : undefined}>
+                        {column === 'cpf' && !can('customers:read_pii') ? t('table.cpf') : (
+                          <button type="button" className="inline-flex items-center gap-1 rounded-sm hover:text-ink focus-visible:outline" onClick={() => {
+                            setSort({ sortBy: column, sortDirection: selected && sort.sortDirection === 'asc' ? 'desc' : 'asc' });
+                            setPage(1);
+                          }}>
+                            {t(`table.${column}`)} <Icon size={14} aria-hidden />
+                          </button>
+                        )}
+                      </th>
+                    );
+                  })}
                   <th className="px-4 py-2.5"><span className="sr-only">{t('table.actions')}</span></th>
                 </tr>
               </thead>

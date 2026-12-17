@@ -2,6 +2,8 @@ import type { Customer } from './Customer';
 import type { CustomerStatus } from './CustomerStatus';
 
 export interface CustomerFilter {
+  sortBy?: 'name' | 'cpf' | 'phone' | 'address';
+  sortDirection?: 'asc' | 'desc';
   name?: string;
   /** Dígitos do CPF (parcial ou completo). */
   cpf?: string;

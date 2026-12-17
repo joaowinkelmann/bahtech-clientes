@@ -30,7 +30,7 @@ export function ConnectAiPanel(props: { active: boolean; toast: (text: string, t
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
-      <p className="text-[13px] text-ink-2">{t('connect.subtitle')}</p>
+      <p className="text-[13px] text-ink">{t('connect.subtitle')}</p>
       {!info ? (
         <LoaderCircle className="animate-spin text-ink-3" />
       ) : !info.allowed ? (
@@ -39,21 +39,21 @@ export function ConnectAiPanel(props: { active: boolean; toast: (text: string, t
           <p className="text-[13px] text-ink-2">{t('connect.lockedHint')}</p>
         </div>
       ) : (
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 rounded-2xl border border-line p-4">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+          <div className="@container grid grid-cols-[minmax(0,1fr)] gap-4">
             <Field label={t('connect.client')}>
-              <select className="input sm:max-w-xs" value={client} onChange={(e) => setClient(e.target.value as ClientId)}>
+              <select className="input min-h-11" value={client} onChange={(e) => setClient(e.target.value as ClientId)}>
                 {CLIENTS.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </Field>
-            <div className="inline-flex w-fit max-w-full flex-wrap gap-1 rounded-xl bg-idle-soft p-1" role="tablist" aria-label={t('connect.mode')}>
+            <div className="flex flex-wrap gap-2" role="group" aria-label={t('connect.mode')}>
               {(['oauth', 'key'] as const).map((m) => (
                 <button
                   key={m}
-                  role="tab"
-                  aria-selected={mode === m}
+                  type="button"
+                  aria-pressed={mode === m}
                   onClick={() => setMode(m)}
-                  className={`rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors ${mode === m ? 'bg-surface text-ink shadow-[0_1px_2px_oklch(0.2_0.03_265/0.12)]' : 'text-ink-3 hover:text-ink-2'}`}
+                  className={`btn min-h-11 border ${mode === m ? 'border-brand bg-brand-soft text-brand-ink' : 'border-line text-ink-2 hover:bg-idle-soft'}`}
                 >
                   {t(`connect.mode.${m}`)}
                 </button>
@@ -63,7 +63,7 @@ export function ConnectAiPanel(props: { active: boolean; toast: (text: string, t
             {mode === 'key' && newToken && <p className="rounded-xl bg-warn-soft px-3 py-2 text-[13px] text-warn" role="status">{t('connect.keyOnce')}</p>}
             <Snippet info={info} client={client} mode={mode} token={newToken} />
             <Steps client={client} mode={mode} />
-            <p className="text-[12px] text-ink-3">{t(mode === 'oauth' ? 'connect.oauthNote' : 'connect.keyNote')}</p>
+            <p className="text-[12px] text-ink-2">{t(mode === 'oauth' ? 'connect.oauthNote' : 'connect.keyNote')}</p>
           </div>
           <KeyList keys={keys} onRevoke={async (k) => {
             try {
@@ -87,21 +87,25 @@ function Snippet({ info, client, mode, token }: { info: Info; client: ClientId; 
   useEffect(() => setCopied(false), [s.code]);
   return (
     <div className="min-w-0">
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <span className="text-[13px] font-medium">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-t-xl border border-line bg-surface px-3 py-1">
+        <span className="min-w-0 text-[13px] font-medium [overflow-wrap:anywhere]">
           {s.where === 'file' ? t('connect.where.file', { file: s.file ?? '' }) : t(`connect.where.${s.where}`)}
         </span>
         <button
-          className="btn btn-ghost btn-sm"
+          className="btn btn-ghost min-h-11"
           onClick={async () => {
-            await navigator.clipboard?.writeText(s.code).catch(() => {});
-            setCopied(true);
+            try {
+              await navigator.clipboard.writeText(s.code);
+              setCopied(true);
+            } catch {
+              setCopied(false);
+            }
           }}
         >
           {copied ? <Check size={14} /> : <Copy size={14} />} {t(copied ? 'upgrade.copied' : 'upgrade.copy')}
         </button>
       </div>
-      <pre className="code max-h-64 overflow-auto rounded-xl bg-idle-soft px-4 py-3 text-[12.5px] leading-relaxed whitespace-pre">{s.code}</pre>
+      <pre className="code rounded-b-xl border border-t-0 border-line bg-idle-soft px-3 py-3 text-[12.5px] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">{s.code}</pre>
     </div>
   );
 }
@@ -121,7 +125,7 @@ function Steps({ client, mode }: { client: ClientId; mode: Mode }) {
   return (
     <div>
       <p className="mb-1.5 text-[13px] font-medium">{t('connect.then', { client: name })}</p>
-      <ol className="list-decimal space-y-1 pl-5 text-[13px] text-ink-2">
+      <ol className="list-inside list-decimal space-y-1 text-[13px] text-ink">
         {Array.from({ length: STEPS[client][mode] }, (_, i) => (
           <li key={i}>{t(`connect.steps.${client}.${mode}.${i + 1}` as MessageKey)}</li>
         ))}
@@ -138,23 +142,23 @@ function CreateKey({ defaultName, onCreated, toast }: { defaultName: string; onC
   const [busy, setBusy] = useState(false);
   useEffect(() => setName(defaultName), [defaultName]);
   return (
-    <div className="grid gap-3 rounded-xl border border-dashed border-line-strong p-3 sm:grid-cols-[1fr_auto_auto_auto] sm:items-end">
-      <Field label={t('connect.keyName')}>
-        <input className="input" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-3 py-2 @min-[380px]:grid-cols-2">
+      <Field label={t('connect.keyName')} className="col-span-full min-w-0">
+        <input className="input min-h-11" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
       </Field>
-      <Field label={t('connect.access')}>
-        <select className="input" value={write ? 'rw' : 'r'} onChange={(e) => setWrite(e.target.value === 'rw')}>
+      <Field label={t('connect.access')} className="min-w-0">
+        <select className="input min-h-11" value={write ? 'rw' : 'r'} onChange={(e) => setWrite(e.target.value === 'rw')}>
           <option value="r">{t('connect.scope.read')}</option>
           <option value="rw">{t('connect.scope.write')}</option>
         </select>
       </Field>
-      <Field label={t('connect.expires')}>
-        <select className="input" value={days ?? 'never'} onChange={(e) => setDays(e.target.value === 'never' ? null : Number(e.target.value))}>
+      <Field label={t('connect.expires')} className="min-w-0">
+        <select className="input min-h-11" value={days ?? 'never'} onChange={(e) => setDays(e.target.value === 'never' ? null : Number(e.target.value))}>
           {EXPIRY.map((d) => <option key={d ?? 'never'} value={d ?? 'never'}>{d ? t('connect.days', { count: d }) : t('connect.never')}</option>)}
         </select>
       </Field>
       <button
-        className="btn btn-primary"
+        className="btn btn-primary col-span-full min-h-11 @min-[380px]:justify-self-end"
         disabled={busy || !name.trim()}
         onClick={async () => {
           setBusy(true);
@@ -181,17 +185,17 @@ function KeyList({ keys, onRevoke }: { keys: AccessKey[]; onRevoke: (k: AccessKe
     <section>
       <h3 className="mb-2 flex items-center gap-2 text-[13px] font-semibold"><Bot size={15} className="text-ink-3" /> {t('connect.keys')}</h3>
       {keys.length === 0 ? (
-        <p className="text-[13px] text-ink-3">{t('connect.noKeys')}</p>
+        <p className="text-[13px] text-ink-2">{t('connect.noKeys')}</p>
       ) : (
         <ul className="grid gap-2">
           {keys.map((k) => (
             <li key={k.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-xl border border-line px-4 py-2.5 text-[13px]">
-              <span className="min-w-0">
+              <span className="min-w-0 [overflow-wrap:anywhere]">
                 <span className="font-medium">{k.kind === 'oauth' ? k.clientName ?? k.name : k.name}</span>
                 <span className="text-ink-3"> · {t(`connect.kind.${k.kind}`)} · {t(k.scopes.includes('customers.write') ? 'connect.scope.write' : 'connect.scope.read')}</span>
                 <span className="code block text-[12px] text-ink-3">{k.prefix}…</span>
               </span>
-              <span className="flex items-center gap-3 text-[12px] text-ink-3">
+              <span className="flex flex-wrap items-center gap-3 text-[12px] text-ink-3">
                 <span>{k.lastUsedAt ? t('connect.lastUsed', { date: date(k.lastUsedAt) }) : t('connect.neverUsed')}</span>
                 {k.expiresAt && <span>{t('connect.expiresOn', { date: date(k.expiresAt) })}</span>}
                 <button className="btn btn-danger btn-sm" onClick={() => onRevoke(k)} aria-label={t('connect.revokeOf', { name: k.clientName ?? k.name })}>

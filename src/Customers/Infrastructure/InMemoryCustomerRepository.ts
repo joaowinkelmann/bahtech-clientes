@@ -27,12 +27,14 @@ export class InMemoryCustomerRepository implements CustomerRepository {
     const page = Math.max(1, f.page ?? 1);
     const pageSize = Math.min(100, Math.max(1, f.pageSize ?? 20));
     const name = f.name ? foldName(f.name) : '';
+    const key = f.sortBy === 'address' ? 'street' : f.sortBy ?? 'name';
+    const direction = f.sortDirection === 'desc' ? -1 : 1;
     const all = [...this.rows.values()]
       .filter((r) => workspace === undefined || r.workspace === workspace)
       .filter((r) => !name || foldName(r.name).includes(name))
       .filter((r) => !f.cpf || r.cpf.includes(f.cpf))
       .filter((r) => (f.status ? r.status === f.status : f.includeInactive || r.status !== CustomerStatus.Inactive))
-      .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+      .sort((a, b) => direction * foldName(a[key]).localeCompare(foldName(b[key]), 'pt-BR') || a.id.localeCompare(b.id));
     return {
       items: all.slice((page - 1) * pageSize, page * pageSize).map((r) => Customer.restore(r)),
       total: all.length,

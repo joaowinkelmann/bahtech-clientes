@@ -1,4 +1,4 @@
-import { and, asc, count, eq, isNull, ne, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, isNull, ne, sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../../Shared/Infrastructure/Database';
 import { customers } from '../../Shared/Infrastructure/Schema';
 import { Customer } from '../Domain/Customer';
@@ -37,6 +37,8 @@ export class DrizzleCustomerRepository implements CustomerRepository {
   async list(f: CustomerFilter, workspace?: string | null): Promise<Page<Customer>> {
     const page = Math.max(1, f.page ?? 1);
     const pageSize = Math.min(100, Math.max(1, f.pageSize ?? 20));
+    const column = { name: customers.name, cpf: customers.cpf, phone: customers.phone, address: customers.street }[f.sortBy ?? 'name'];
+    const order = f.sortDirection === 'desc' ? desc : asc;
     const where: SQL[] = [];
     if (f.name) where.push(sql`lower(f_unaccent(${customers.name})) LIKE ${`%${escapeLike(foldName(f.name))}%`}`);
     if (f.cpf) where.push(sql`${customers.cpf} LIKE ${`%${escapeLike(f.cpf)}%`}`);
@@ -44,7 +46,7 @@ export class DrizzleCustomerRepository implements CustomerRepository {
     else if (!f.includeInactive) where.push(ne(customers.status, CustomerStatus.Inactive));
     const cond = and(scope(workspace), ...where);
     const [rows, [{ total }]] = await Promise.all([
-      this.db.select().from(customers).where(cond).orderBy(asc(customers.name)).limit(pageSize).offset((page - 1) * pageSize),
+      this.db.select().from(customers).where(cond).orderBy(order(sql`lower(unaccent(${column}))`), asc(customers.id)).limit(pageSize).offset((page - 1) * pageSize),
       this.db.select({ total: count() }).from(customers).where(cond),
     ]);
     return { items: rows.map(this.restore), total, page, pageSize };

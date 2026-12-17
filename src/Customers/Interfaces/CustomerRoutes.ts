@@ -35,6 +35,8 @@ export const customerRoutes = (c: Container) =>
           includeInactive: query.includeInactive === 'true',
           page: query.page,
           pageSize: query.pageSize,
+          sortBy: query.sortBy,
+          sortDirection: query.sortDirection,
         }),
       {
         query: t.Object({
@@ -44,6 +46,8 @@ export const customerRoutes = (c: Container) =>
           includeInactive: t.Optional(t.String()),
           page: t.Optional(t.Numeric({ minimum: 1 })),
           pageSize: t.Optional(t.Numeric({ minimum: 1, maximum: 100 })),
+          sortBy: t.Optional(t.Union([t.Literal('name'), t.Literal('cpf'), t.Literal('phone'), t.Literal('address')])),
+          sortDirection: t.Optional(t.Union([t.Literal('asc'), t.Literal('desc')])),
         }),
         detail: { tags: ['Clientes'], summary: 'Lista com filtros por nome, CPF e status' },
       },

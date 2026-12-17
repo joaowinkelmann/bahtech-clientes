@@ -1,4 +1,4 @@
-import { Activity, Cpu, Database, Copy, FlaskConical, Gift, KeyRound, ShieldCheck, Undo2, LoaderCircle, MemoryStick, Receipt, RefreshCw, Rocket, Server, Shield, ToggleRight, Users, Wallet } from 'lucide-react';
+import { Activity, ChevronDown, Cpu, Database, Copy, FlaskConical, Gift, KeyRound, Search, ShieldCheck, Undo2, LoaderCircle, MemoryStick, Receipt, RefreshCw, Rocket, Server, Shield, ToggleRight, Users, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useT, type MessageKey } from '../i18n';
 import { api, CHANNELS, money, PLANS, type Channel, type BillingSettings, type FlagInfo, type PaidPlan, type PaymentRow, type Plan, type SystemOverview } from '../lib/api';
@@ -146,7 +146,7 @@ function SystemTab() {
         </dl>
       </Section>
 
-      <Section icon={Cpu} title={t('console.container')} aside={t(`console.source.${c.source}`)}>
+      <Section icon={Cpu} title={t('console.container')}>
         <div className="grid gap-5 sm:grid-cols-2">
           <div>
             <div className="flex items-baseline justify-between">
@@ -264,6 +264,7 @@ function Segmented({ value, onChange, label }: { value: Choice; onChange: (c: Ch
 
 function FlagsTab({ toast }: { toast: (text: string, tone?: 'ok' | 'error') => void }) {
   const { t } = useT();
+  const [search, setSearch] = useState('');
   const [flags, setFlags] = useState<FlagInfo[] | null>(null);
   const [users, setUsers] = useState<Awaited<ReturnType<typeof api.users>>>([]);
   useEffect(() => {
@@ -292,6 +293,9 @@ function FlagsTab({ toast }: { toast: (text: string, tone?: 'ok' | 'error') => v
 
   if (!flags) return <LoaderCircle className="animate-spin text-ink-3" />;
   const editable = flags[0]?.editable ?? true;
+  const normalize = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  const query = normalize(search.trim());
+  const visibleFlags = flags.filter((f) => normalize(`${t(`flags.desc.${f.key}` as MessageKey)} ${f.key}`).includes(query));
   return (
     <>
     <p className="mb-4 rounded-xl border border-line px-4 py-3 text-[13px] text-ink-2">
@@ -319,8 +323,13 @@ function FlagsTab({ toast }: { toast: (text: string, tone?: 'ok' | 'error') => v
         </ul>
       </section>
     )}
+    <label className="relative mb-4 block">
+      <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" aria-hidden />
+      <input className="input min-h-11 pl-9" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('flags.search')} aria-label={t('flags.search')} />
+    </label>
+    {visibleFlags.length === 0 && <p className="py-4 text-sm text-ink-2" role="status">{t('flags.noMatch')}</p>}
     <ul className="grid gap-4">
-      {flags.map((f) => {
+      {visibleFlags.map((f) => {
         const global = f.overrides.find((o) => o.userId === null);
         return (
           <li key={f.key} className="rounded-xl border border-line">
@@ -338,9 +347,12 @@ function FlagsTab({ toast }: { toast: (text: string, tone?: 'ok' | 'error') => v
               </div>}
             </div>
             {editable && users.length > 0 && (
-              <div className="border-t border-line px-4 py-3">
-                <p className="mb-2 text-[12px] text-ink-3">{t('flags.users')}</p>
-                <ul className="grid gap-2">
+              <details className="group border-t border-line">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 text-[13px] text-ink-2 hover:text-ink [&::-webkit-details-marker]:hidden">
+                  <ChevronDown size={14} className="-rotate-90 group-open:rotate-0" aria-hidden />
+                  {t('flags.users')}
+                </summary>
+                <ul className="grid gap-2 px-4 pb-3">
                   {users.map((u) => (
                     <li key={u.id} className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-[13px]">
@@ -350,7 +362,7 @@ function FlagsTab({ toast }: { toast: (text: string, tone?: 'ok' | 'error') => v
                     </li>
                   ))}
                 </ul>
-              </div>
+              </details>
             )}
           </li>
         );
@@ -711,7 +723,6 @@ function SecurityTab({ toast }: { toast: (text: string, tone?: 'ok' | 'error') =
   return (
     <div>
       <Section icon={KeyRound} title={t('mfa.title')} aside={status.enabled ? t('mfa.on') : t('mfa.off')}>
-        <p className="mb-4 text-[13px] text-ink-2">{t('mfa.intro')}</p>
         {codes ? (
           <div className="grid gap-3">
             <p className="font-medium">{t('mfa.recoveryTitle')}</p>
