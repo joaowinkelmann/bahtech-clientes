@@ -22,6 +22,17 @@ class IpLimiter {
   }
 }
 
+/** O que a tela recebe ao entrar e em /me. */
+const sessionView = async (c: Container, actor: Actor) => ({
+  actor,
+  roleLabel: ROLE_LABEL[actor.role],
+  permissions: permissionsOf(actor.role),
+  plan: actor.plan ?? 'FREE',
+  flags: await c.flags.evaluate(actor),
+  avatar: await c.avatars.urlOf(actor.id, c.config.basePath),
+  email: await c.users.emailOf(actor.id),
+});
+
 export const authRoutes = (c: Container, ipLimiter = new IpLimiter(Number(process.env.LOGIN_RATE_LIMIT ?? 10))) =>
   new Elysia({ prefix: '/api/auth' })
     .use(authPlugin(c))
@@ -36,7 +47,7 @@ export const authRoutes = (c: Container, ipLimiter = new IpLimiter(Number(proces
           path: c.config.basePath || '/',
           maxAge: c.config.jwtTtlMinutes * 60,
         });
-        return { actor, roleLabel: ROLE_LABEL[actor.role], permissions: permissionsOf(actor.role), plan: actor.plan ?? 'FREE', flags: await c.flags.evaluate(actor), avatar: await c.avatars.urlOf(actor.id, c.config.basePath), token: issueToken ? token : undefined };
+        return { ...(await sessionView(c, actor)), token: issueToken ? token : undefined };
       },
     }))
     .post(
@@ -109,6 +120,43 @@ export const authRoutes = (c: Container, ipLimiter = new IpLimiter(Number(proces
       await c.mfa.disable(actor, body.code);
       return { ok: true };
     }, { body: t.Object({ code: t.String({ maxLength: 32 }) }), detail: { tags: ['Auth'] } })
+    .get('/options', () => ({ magicLink: c.config.mail.provider !== 'disabled' }), {
+      detail: { tags: ['Auth'], summary: 'Formas de entrar disponíveis (o link por e-mail some sem provedor de e-mail)' },
+    })
+    .post(
+      '/magic-link',
+      async ({ body, server, request, set }) => {
+        if (c.config.mail.provider === 'disabled') return ((set.status = 404), { error: 'Login por e-mail desligado' });
+        const ip = clientIp(c, request, server);
+        if (!ipLimiter.allow(ip ?? 'unknown')) return ((set.status = 429), { error: 'Muitas tentativas. Aguarde um minuto.' });
+        await c.magicLinks.request(body.email, ip);
+        // Sempre a mesma resposta: não revela se o e-mail tem conta.
+        set.status = 202;
+        return { ok: true };
+      },
+      {
+        body: t.Object({ email: t.String({ maxLength: 254 }) }),
+        detail: { tags: ['Auth'], summary: 'Envia um link de acesso de uso único (15 min) para o e-mail, se ele tiver conta' },
+      },
+    )
+    .post(
+      '/magic-link/verify',
+      async ({ body, jwt, server, request, set, startSession }) => {
+        const ip = clientIp(c, request, server);
+        if (!ipLimiter.allow(ip ?? 'unknown')) return ((set.status = 429), { error: 'Muitas tentativas. Aguarde um minuto.' });
+        const actor = await c.magicLinks.verify(body.token, ip);
+        if (await c.mfa.isEnabled(actor.id)) {
+          // O link prova o e-mail; quem ligou o MFA ainda passa pelo segundo fator.
+          const challenge = await jwt.sign({ sub: actor.id, typ: 'mfa', exp: Math.floor(Date.now() / 1000) + 300 });
+          return { mfaRequired: true, challenge };
+        }
+        return startSession(actor);
+      },
+      {
+        body: t.Object({ token: t.String({ maxLength: 128 }) }),
+        detail: { tags: ['Auth'], summary: 'Troca o token do link por uma sessão (POST, para scanners de link não gastarem o token)' },
+      },
+    )
     .post('/logout', ({ cookie, set }) => {
       set.headers['Clear-Site-Data'] = '"cache"';
       cookie[SESSION_COOKIE].set({ value: '', path: c.config.basePath || '/', maxAge: 0, httpOnly: true, sameSite: 'strict', secure: c.config.isProd });
@@ -119,5 +167,5 @@ export const authRoutes = (c: Container, ipLimiter = new IpLimiter(Number(proces
         set.status = 401;
         return { error: 'Não autenticado' };
       }
-      return { actor, roleLabel: ROLE_LABEL[actor.role], permissions: permissionsOf(actor.role), plan: actor.plan ?? 'FREE', flags: await c.flags.evaluate(actor), avatar: await c.avatars.urlOf(actor.id, c.config.basePath) };
+      return sessionView(c, actor);
     }, { detail: { tags: ['Auth'] } });

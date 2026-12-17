@@ -4,7 +4,7 @@ import { isPlan, Plan } from '../../Billing/Domain/Plan';
 import { authorize } from '../../Shared/Domain/Authorize';
 import { collect, ConflictError, DomainError, ForbiddenError, NotFoundError } from '../../Shared/Domain/DomainError';
 import { canManageRole, Role, type Actor } from '../Domain/Role';
-import { toUserView, validatePassword, validateUsername, type UserRepository, type UserView } from '../Domain/User';
+import { toUserView, validateEmail, validatePassword, validateUsername, type UserRepository, type UserView } from '../Domain/User';
 
 export interface CreateUserInput {
   username: string;
@@ -68,6 +68,24 @@ export class UserService {
     const view = toUserView(record);
     await this.log(actor, 'user.created', record.id, null, view);
     return view;
+  }
+
+  /** E-mail do próprio usuário (para o link mágico). null remove. O superadmin não tem e-mail: entra só pela senha do .env. */
+  async setOwnEmail(actor: Actor, raw: string | null): Promise<string | null> {
+    if (actor.role === Role.SuperAdmin) throw new ForbiddenError('O superadmin entra só com a senha do .env');
+    const user = await this.users.findById(actor.id);
+    if (!user) throw new NotFoundError('Usuário não encontrado');
+    const email = raw === null || raw.trim() === '' ? null : validateEmail(raw);
+    if (email) {
+      const other = await this.users.findByEmail(email);
+      if (other && other.id !== user.id) throw new ConflictError('E-mail já usado por outro usuário', 'email');
+    }
+    await this.users.save({ ...user, email });
+    return email;
+  }
+
+  async emailOf(id: string): Promise<string | null> {
+    return (await this.users.findById(id))?.email ?? null;
   }
 
   async setActive(actor: Actor, id: string, active: boolean): Promise<UserView> {

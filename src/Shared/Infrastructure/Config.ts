@@ -15,6 +15,8 @@ export interface Config {
   /** URL pública completa (ex.: https://joaowinkelmann.com/batech): emissor OAuth e URLs do MCP. */
   publicUrl: string;
   mfa: { key: string; issuer: string; resetSuperadmin: boolean };
+  /** E-mail transacional: log (imprime no log; dev/demo), resend (API HTTP) ou disabled (sem magic link). */
+  mail: { provider: 'log' | 'resend' | 'disabled'; from: string; resendApiKey: string; magicLinkMinutes: number };
   payments: { provider: 'mercadopago' | 'fake' | 'disabled'; accessToken: string; publicKey: string; webhookSecret: string };
   jwtTtlMinutes: number;
   superAdmin: { username: string; password: string };
@@ -51,6 +53,18 @@ export function loadConfig(): Config {
       const fakeOk = !isProd || env('PAYMENTS_ALLOW_FAKE', 'false') === 'true';
       const provider = requested === 'mercadopago' && accessToken ? 'mercadopago' : requested === 'fake' && fakeOk ? 'fake' : 'disabled';
       return { provider, accessToken, publicKey: env('MP_PUBLIC_KEY', '')!, webhookSecret: env('MP_WEBHOOK_SECRET', '')! } as const;
+    })(),
+    mail: (() => {
+      const resendApiKey = env('RESEND_API_KEY', '')!;
+      const requested = env('MAIL_PROVIDER', resendApiKey ? 'resend' : isProd ? 'disabled' : 'log')!;
+      const provider = (['log', 'resend', 'disabled'].includes(requested) ? requested : 'disabled') as 'log' | 'resend' | 'disabled';
+      if (provider === 'resend' && !resendApiKey) throw new Error('MAIL_PROVIDER=resend exige RESEND_API_KEY');
+      return {
+        provider,
+        from: env('MAIL_FROM', 'Bahtech Clientes <nao-responda@bahtech.local>')!,
+        resendApiKey,
+        magicLinkMinutes: Number(env('MAGIC_LINK_TTL_MINUTES', '15')),
+      };
     })(),
     mfa: {
       // Chave de cifragem dos segredos TOTP. Sem ela, deriva do JWT_SECRET (trocar o JWT_SECRET invalida o MFA).

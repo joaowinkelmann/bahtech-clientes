@@ -33,6 +33,8 @@ export interface Session {
   plan: Plan;
   /** URL versionada da foto de perfil, ou null (mostra as iniciais). */
   avatar: string | null;
+  /** E-mail para entrar por link; o superadmin não tem. */
+  email: string | null;
 }
 
 export type Plan = 'FREE' | 'PRO' | 'ENTERPRISE';
@@ -88,6 +90,10 @@ export const api = {
   revokeKey: (id: string) => req('DELETE', `/api/access/keys/${id}`),
   oauthPending: (id: string) => req<{ id: string; clientName: string; scopes: string[]; redirectHost: string }>('GET', `/api/access/oauth/${id}`),
   oauthConsent: (id: string, approve: boolean) => req<{ redirectTo: string }>('POST', `/api/access/oauth/${id}`, { approve }),
+  authOptions: () => req<{ magicLink: boolean }>('GET', '/api/auth/options'),
+  requestMagicLink: (email: string) => req<{ ok: true }>('POST', '/api/auth/magic-link', { email }),
+  verifyMagicLink: (token: string) => req<Session | { mfaRequired: true; challenge: string }>('POST', '/api/auth/magic-link/verify', { token }),
+  setEmail: (email: string | null) => req<{ email: string | null }>('PUT', '/api/me/email', { email }),
   mfaLogin: (challenge: string, code: string) => req<Session>('POST', '/api/auth/mfa', { challenge, code }),
   mfaStatus: () => req<{ enabled: boolean; enabledAt: string | null; recoveryCodesLeft: number }>('GET', '/api/auth/mfa/status'),
   mfaEnroll: () => req<{ secret: string; otpauthUri: string; qr: string }>('POST', '/api/auth/mfa/enroll'),

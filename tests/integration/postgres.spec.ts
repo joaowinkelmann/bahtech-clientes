@@ -15,6 +15,8 @@ import { DrizzleBillingRepository } from '../../src/Billing/Infrastructure/Drizz
 import { FakePaymentGateway } from '../../src/Billing/Infrastructure/FakePaymentGateway';
 import { DrizzleUserRepository } from '../../src/Identity/Infrastructure/DrizzleUserRepository';
 import { UserService } from '../../src/Identity/Application/UserService';
+import { DrizzleMagicLinkStore } from '../../src/Identity/Infrastructure/DrizzleMagicLinkStore';
+import { DrizzleOutboxStore } from '../../src/Messaging/Infrastructure/DrizzleOutboxStore';
 import { createDb } from '../../src/Shared/Infrastructure/Database';
 import { migrate } from '../../src/Shared/Infrastructure/Migrate';
 import { validInput } from '../unit/Customers/Customer.spec';
@@ -160,5 +162,38 @@ d('Postgres', () => {
     const t = await svc.exchangeCode({ code, code_verifier: verifier, client_id: c.client_id });
     expect((await svc.resolveBearer(t.access_token))?.scopes).toEqual(['customers.read', 'customers.write']);
     await expect(svc.exchangeCode({ code, code_verifier: verifier, client_id: c.client_id })).rejects.toThrow();
+  });
+
+  it('link mágico e fila de e-mail: uso único, e-mail único sem caixa e claim sem duplicar', async () => {
+    await db.pool.query('TRUNCATE users, email_outbox CASCADE');
+    const users = new DrizzleUserRepository(db.db);
+    const svc = new UserService(users, new DrizzleAuditLog(db.db));
+    const root = { id: 'superadmin', name: 'root', role: Role.SuperAdmin };
+    const u = await svc.create(root, { username: 'mail.pg', name: 'Mail', password: 'senha-forte-123', role: Role.Admin });
+    const me = { id: u.id, name: 'Mail', role: Role.Admin };
+    await svc.setOwnEmail(me, 'Mail@Exemplo.com');
+    expect((await users.findByEmail('MAIL@exemplo.com'))?.id).toBe(u.id);
+    const other = await svc.create(root, { username: 'outro.pg', name: 'Outro', password: 'senha-forte-123', role: Role.Admin });
+    await expect(svc.setOwnEmail({ id: other.id, name: 'Outro', role: Role.Admin }, 'mail@exemplo.com')).rejects.toThrow();
+
+    const links = new DrizzleMagicLinkStore(db.db);
+    await links.create('h'.repeat(64), u.id, new Date(now.getTime() + 60_000), now);
+    expect(await links.consume('h'.repeat(64), now)).toBe(u.id);
+    expect(await links.consume('h'.repeat(64), now)).toBeNull();
+    await links.create('e'.repeat(64), u.id, new Date(now.getTime() - 1), now);
+    expect(await links.consume('e'.repeat(64), now)).toBeNull();
+
+    const box = new DrizzleOutboxStore(db.db);
+    const msg = { to: 'mail@exemplo.com', subject: 's', text: 't', html: '<p>t</p>' };
+    await box.add({ id: crypto.randomUUID(), kind: 'magic_link', message: msg, attempts: 0, status: 'pending', nextAttemptAt: now, lastError: null, createdAt: now, sentAt: null });
+    const [a, b] = await Promise.all([box.claim(10, now), box.claim(10, now)]);
+    expect(a.length + b.length).toBe(1);
+    const item = (a[0] ?? b[0])!;
+    expect(item.message).toEqual(msg);
+    expect(await box.claim(10, now)).toHaveLength(0);
+    await box.markRetry(item.id, 'falhou', now);
+    expect(await box.claim(10, new Date(now.getTime() + 1))).toHaveLength(1);
+    await box.markSent(item.id, now);
+    expect(await box.claim(10, new Date(now.getTime() + 3_600_000))).toHaveLength(0);
   });
 });

@@ -33,6 +33,7 @@ export const users = pgTable('users', {
   id: uuid('id').primaryKey(),
   username: varchar('username', { length: 32 }).notNull().unique(),
   name: varchar('name', { length: 80 }).notNull(),
+  email: varchar('email', { length: 254 }),
   role: userRole('role').notNull(),
   plan: planEnum('plan').notNull().default('FREE'),
   trialPlan: planEnum('trial_plan'),
@@ -113,6 +114,25 @@ export const userAvatars = pgTable('user_avatars', {
   contentType: varchar('content_type', { length: 16 }).notNull(),
   bytes: bytea('bytes').notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+});
+
+export const magicLinks = pgTable('magic_links', {
+  hash: varchar('hash', { length: 64 }).primaryKey(),
+  userId: uuid('user_id').notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+});
+
+export const emailOutbox = pgTable('email_outbox', {
+  id: uuid('id').primaryKey(),
+  kind: varchar('kind', { length: 32 }).notNull(),
+  message: jsonb('message').notNull(),
+  attempts: integer('attempts').notNull(),
+  status: varchar('status', { length: 8 }).notNull(),
+  nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }).notNull(),
+  lastError: text('last_error'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  sentAt: timestamp('sent_at', { withTimezone: true }),
 });
 
 export const oauthClients = pgTable('oauth_clients', {

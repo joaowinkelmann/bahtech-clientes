@@ -373,5 +373,18 @@
   "settings.photoHint": "支持 PNG、JPEG 或 WebP。上传前会裁成正方形并缩小到 256 px。",
   "settings.photoSaved": "头像已更新",
   "settings.languageAuto": "自动({name})",
-  "settings.languageHint": "默认跟随浏览器语言。"
+  "settings.languageHint": "默认跟随浏览器语言。",
+  "login.email": "邮箱",
+  "login.emailSubtitle": "我们会把登录链接发送到你的邮箱。",
+  "login.sendLink": "发送链接",
+  "login.linkSentTitle": "请查看邮箱",
+  "login.linkSent": "如果 {email} 有账户，我们已发送登录链接。链接 15 分钟内有效，且只能使用一次。",
+  "login.linkChecking": "正在通过链接登录…",
+  "login.linkInvalid": "链接无效或已过期，请重新获取。",
+  "login.or": "或",
+  "login.withEmail": "使用邮箱链接登录",
+  "login.withPassword": "使用用户名和密码登录",
+  "settings.email": "邮箱",
+  "settings.emailHint": "用于通过邮箱链接免密码登录。",
+  "settings.emailSaved": "邮箱已保存"
 }

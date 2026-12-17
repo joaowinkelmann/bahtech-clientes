@@ -373,5 +373,18 @@
   "settings.photoHint": "PNG, JPEG oder WebP. Das Foto wird quadratisch zugeschnitten und vor dem Hochladen auf 256 px verkleinert.",
   "settings.photoSaved": "Foto aktualisiert",
   "settings.languageAuto": "Automatisch ({name})",
-  "settings.languageHint": "Standardmäßig wird die Sprache des Browsers verwendet."
+  "settings.languageHint": "Standardmäßig wird die Sprache des Browsers verwendet.",
+  "login.email": "E-Mail",
+  "login.emailSubtitle": "Wir senden dir einen Anmeldelink per E-Mail.",
+  "login.sendLink": "Link senden",
+  "login.linkSentTitle": "Prüfe dein Postfach",
+  "login.linkSent": "Falls {email} ein Konto hat, haben wir einen Anmeldelink gesendet. Er gilt 15 Minuten und funktioniert nur einmal.",
+  "login.linkChecking": "Anmeldung über den Link…",
+  "login.linkInvalid": "Ungültiger oder abgelaufener Link. Fordere einen neuen an.",
+  "login.or": "oder",
+  "login.withEmail": "Mit E-Mail-Link anmelden",
+  "login.withPassword": "Mit Benutzername und Passwort anmelden",
+  "settings.email": "E-Mail",
+  "settings.emailHint": "Für die Anmeldung per E-Mail-Link, ohne Passwort.",
+  "settings.emailSaved": "E-Mail gespeichert"
 }

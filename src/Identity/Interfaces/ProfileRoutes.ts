@@ -1,4 +1,4 @@
-import { Elysia } from 'elysia';
+import { Elysia, t } from 'elysia';
 import type { Container } from '../../container';
 import { MAX_AVATAR_BYTES } from '../Domain/Avatar';
 import { authPlugin } from './AuthPlugin';
@@ -21,6 +21,13 @@ export const profileRoutes = (c: Container) =>
       await c.avatars.remove(actor);
       return { avatar: null };
     }, { detail: { tags: ['Perfil'] } })
+    .put('/api/me/email', async ({ actor, body, set }) => {
+      if (!actor) return ((set.status = 401), { error: 'Não autenticado' });
+      return { email: await c.users.setOwnEmail(actor, body.email) };
+    }, {
+      body: t.Object({ email: t.Union([t.String({ maxLength: 254 }), t.Null()]) }),
+      detail: { tags: ['Perfil'], summary: 'E-mail para entrar por link (null remove)' },
+    })
     .get('/api/avatars/:subject', async ({ actor, params, set }) => {
       if (!actor) return ((set.status = 401), { error: 'Não autenticado' });
       const a = await c.avatars.get(params.subject);

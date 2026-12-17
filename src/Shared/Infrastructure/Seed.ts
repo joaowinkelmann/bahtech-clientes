@@ -72,6 +72,11 @@ if (import.meta.main) {
       await c.users.create(owner, { username, name, role, password }).catch(() => {});
     }
   }
+  // E-mail de demonstração para o link mágico (domínio .test: com MAIL_PROVIDER=log o link aparece no log do container).
+  for (const u of await list()) {
+    if (!u.username.endsWith('.demo') || (await c.users.emailOf(u.id))) continue;
+    await c.users.setOwnEmail({ id: u.id, name: u.name, role: u.role }, `${u.username}@bahtech.test`).catch(() => {});
+  }
   console.log('seed: contas free.demo, pro.demo, enterprise.demo (canal canary), trial.demo (Pro por 14 dias), moderador.demo e leitor.demo');
   await c.close();
 }

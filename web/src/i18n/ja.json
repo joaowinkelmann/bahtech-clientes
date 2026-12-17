@@ -373,5 +373,18 @@
   "settings.photoHint": "PNG・JPEG・WebP に対応。写真は正方形に切り抜き、256 px に縮小してから送信します。",
   "settings.photoSaved": "写真を更新しました",
   "settings.languageAuto": "自動({name})",
-  "settings.languageHint": "既定ではブラウザの言語に従います。"
+  "settings.languageHint": "既定ではブラウザの言語に従います。",
+  "login.email": "メールアドレス",
+  "login.emailSubtitle": "ログイン用のリンクをメールでお送りします。",
+  "login.sendLink": "リンクを送信",
+  "login.linkSentTitle": "メールを確認してください",
+  "login.linkSent": "{email} のアカウントがある場合、ログイン用リンクを送信しました。有効期限は15分で、1回のみ使用できます。",
+  "login.linkChecking": "リンクでログインしています…",
+  "login.linkInvalid": "リンクが無効か期限切れです。もう一度リクエストしてください。",
+  "login.or": "または",
+  "login.withEmail": "メールのリンクでログイン",
+  "login.withPassword": "ユーザー名とパスワードでログイン",
+  "settings.email": "メールアドレス",
+  "settings.emailHint": "パスワードなしでメールのリンクからログインするために使います。",
+  "settings.emailSaved": "メールアドレスを保存しました"
 }

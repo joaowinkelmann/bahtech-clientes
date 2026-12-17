@@ -14,7 +14,17 @@ import { MfaService } from './Identity/Application/MfaService';
 import { InMemoryMfaStore } from './Identity/Infrastructure/InMemoryMfaStore';
 import { DrizzleMfaStore } from './Identity/Infrastructure/DrizzleMfaStore';
 import type { MfaStore } from './Identity/Domain/Mfa';
+import type { MagicLinkStore } from './Identity/Domain/MagicLink';
+import type { UserRepository } from './Identity/Domain/User';
 import { AvatarService } from './Identity/Application/AvatarService';
+import { MagicLinkService } from './Identity/Application/MagicLinkService';
+import { InMemoryMagicLinkStore } from './Identity/Infrastructure/InMemoryMagicLinkStore';
+import { DrizzleMagicLinkStore } from './Identity/Infrastructure/DrizzleMagicLinkStore';
+import { EmailOutbox } from './Messaging/Application/EmailOutbox';
+import type { Mailer } from './Messaging/Domain/Email';
+import { DisabledMailer, LogMailer, ResendMailer } from './Messaging/Infrastructure/Mailers';
+import { InMemoryOutboxStore } from './Messaging/Infrastructure/InMemoryOutboxStore';
+import { DrizzleOutboxStore } from './Messaging/Infrastructure/DrizzleOutboxStore';
 import { InMemoryAvatarStore } from './Identity/Infrastructure/InMemoryAvatarStore';
 import { DrizzleAvatarStore } from './Identity/Infrastructure/DrizzleAvatarStore';
 import { FlagdProvider } from '@openfeature/flagd-provider';
@@ -50,6 +60,8 @@ export interface Container {
   billing: BillingService;
   mfa: MfaService;
   avatars: AvatarService;
+  outbox: EmailOutbox;
+  magicLinks: MagicLinkService;
   access: AccessService;
   gateway: PaymentGateway;
   system: SystemService;
@@ -59,7 +71,7 @@ export interface Container {
 }
 
 /** Composition root: liga portas a adaptadores conforme PERSISTENCE. */
-export async function buildContainer(config: Config, overrides: { cep?: CepLookup } = {}): Promise<Container> {
+export async function buildContainer(config: Config, overrides: { cep?: CepLookup; mailer?: Mailer } = {}): Promise<Container> {
   const metrics = new RequestMetrics();
   // flagd: flags como código (flags/flags.flagd.json), versionadas no git e entregues pelo sidecar.
   const flagProvider = () =>
@@ -74,6 +86,13 @@ export async function buildContainer(config: Config, overrides: { cep?: CepLooku
     : p.provider === 'fake' ? new FakePaymentGateway()
     : new DisabledPaymentGateway();
   const cep = new CachedCepLookup(overrides.cep ?? new ViaCepLookup(config.cepProviderUrl));
+  const mailer: Mailer =
+    overrides.mailer ??
+    (config.mail.provider === 'resend' ? new ResendMailer(config.mail.resendApiKey, config.mail.from)
+      : config.mail.provider === 'log' ? new LogMailer()
+      : new DisabledMailer());
+  const magic = (users: UserRepository, store: MagicLinkStore, outbox: EmailOutbox, audit: AuditLog, auth: AuthService) =>
+    new MagicLinkService(users, store, outbox, audit, (id) => auth.resolve(id), { publicUrl: config.publicUrl, minutes: config.mail.magicLinkMinutes });
   if (config.persistence === 'memory') {
     const audit = new InMemoryAuditLog();
     const userRepo = new InMemoryUserRepository();
@@ -82,10 +101,13 @@ export async function buildContainer(config: Config, overrides: { cep?: CepLooku
     const flags = new FlagService(new InMemoryFlagStore(), audit, flagProvider());
     const mfa = await buildMfa(new InMemoryMfaStore(), audit, config);
     const access = new AccessService(new InMemoryAccessStore(), audit, { resolveActor: (id) => auth.resolve(id) });
+    const outbox = new EmailOutbox(new InMemoryOutboxStore(), mailer);
     return {
       access,
       mfa,
       avatars: new AvatarService(new InMemoryAvatarStore(), audit),
+      outbox,
+      magicLinks: magic(userRepo, new InMemoryMagicLinkStore(), outbox, audit, auth),
       billing,
       gateway,
       config,
@@ -111,10 +133,14 @@ export async function buildContainer(config: Config, overrides: { cep?: CepLooku
   const mfa = await buildMfa(new DrizzleMfaStore(db), audit, config);
   const stopBus = await startPostgresFlagBus(config.databaseUrl, flags, (payload) => pool.query('SELECT pg_notify($1, $2)', ['bahtech_flags', payload]));
   const access = new AccessService(new DrizzleAccessStore(db), audit, { resolveActor: (id) => auth.resolve(id) });
+  const outbox = new EmailOutbox(new DrizzleOutboxStore(db), mailer);
+  if (config.mail.provider !== 'disabled') outbox.start();
   return {
     access,
     mfa,
     avatars: new AvatarService(new DrizzleAvatarStore(db), audit),
+    outbox,
+    magicLinks: magic(userRepo, new DrizzleMagicLinkStore(db), outbox, audit, auth),
     billing,
     gateway,
     config,
@@ -128,6 +154,7 @@ export async function buildContainer(config: Config, overrides: { cep?: CepLooku
     users: new UserService(userRepo, audit, { reserved: [config.superAdmin.username], trialPolicy: () => billing.signupTrial(), onEntitlementChange: () => flags.emit(null) }),
     ping: async () => (await pool.query('SELECT 1')).rowCount === 1,
     close: async () => {
+      outbox.stop();
       await stopBus();
       await pg.close();
       await pool.end();

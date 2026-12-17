@@ -373,5 +373,18 @@
   "settings.photoHint": "PNG, JPEG of WebP. De foto wordt vierkant bijgesneden en vóór het uploaden verkleind tot 256 px.",
   "settings.photoSaved": "Foto bijgewerkt",
   "settings.languageAuto": "Automatisch ({name})",
-  "settings.languageHint": "Standaard volgt dit de taal van je browser."
+  "settings.languageHint": "Standaard volgt dit de taal van je browser.",
+  "login.email": "E-mail",
+  "login.emailSubtitle": "We sturen je een inloglink per e-mail.",
+  "login.sendLink": "Link versturen",
+  "login.linkSentTitle": "Controleer je e-mail",
+  "login.linkSent": "Als {email} een account heeft, hebben we een inloglink gestuurd. Die is 15 minuten geldig en werkt maar één keer.",
+  "login.linkChecking": "Inloggen via de link…",
+  "login.linkInvalid": "Ongeldige of verlopen link. Vraag een nieuwe aan.",
+  "login.or": "of",
+  "login.withEmail": "Inloggen met e-maillink",
+  "login.withPassword": "Inloggen met gebruikersnaam en wachtwoord",
+  "settings.email": "E-mail",
+  "settings.emailHint": "Gebruikt om in te loggen met een e-maillink, zonder wachtwoord.",
+  "settings.emailSaved": "E-mail opgeslagen"
 }

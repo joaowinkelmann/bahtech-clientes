@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import type { Db } from '../../Shared/Infrastructure/Database';
 import { users } from '../../Shared/Infrastructure/Schema';
 import type { Plan } from '../../Billing/Domain/Plan';
@@ -16,6 +16,10 @@ export class DrizzleUserRepository implements UserRepository {
   }
   async findByUsername(u: string) {
     const [r] = await this.db.select().from(users).where(eq(users.username, u));
+    return r ? toRecord(r) : null;
+  }
+  async findByEmail(e: string) {
+    const [r] = await this.db.select().from(users).where(sql`lower(${users.email}) = lower(${e.trim()})`);
     return r ? toRecord(r) : null;
   }
   async save(u: UserRecord) {

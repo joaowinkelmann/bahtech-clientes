@@ -373,5 +373,18 @@
   "settings.photoHint": "PNG, JPEG or WebP. The photo is cropped square and resized to 256 px before upload.",
   "settings.photoSaved": "Photo updated",
   "settings.languageAuto": "Automatic ({name})",
-  "settings.languageHint": "By default it follows your browser's language."
+  "settings.languageHint": "By default it follows your browser's language.",
+  "login.email": "Email",
+  "login.emailSubtitle": "We'll email you a sign-in link.",
+  "login.sendLink": "Send link",
+  "login.linkSentTitle": "Check your email",
+  "login.linkSent": "If {email} has an account, we sent a sign-in link. It's valid for 15 minutes and works only once.",
+  "login.linkChecking": "Signing in with the link…",
+  "login.linkInvalid": "Invalid or expired link. Request a new one.",
+  "login.or": "or",
+  "login.withEmail": "Sign in with an email link",
+  "login.withPassword": "Sign in with username and password",
+  "settings.email": "Email",
+  "settings.emailHint": "Used to sign in with an email link, no password.",
+  "settings.emailSaved": "Email saved"
 }

@@ -373,5 +373,18 @@
   "settings.photoHint": "PNG, JPEG lub WebP. Zdjęcie jest przycinane do kwadratu i zmniejszane do 256 px przed wysłaniem.",
   "settings.photoSaved": "Zdjęcie zaktualizowane",
   "settings.languageAuto": "Automatycznie ({name})",
-  "settings.languageHint": "Domyślnie używany jest język przeglądarki."
+  "settings.languageHint": "Domyślnie używany jest język przeglądarki.",
+  "login.email": "E-mail",
+  "login.emailSubtitle": "Wyślemy Ci link do logowania na e-mail.",
+  "login.sendLink": "Wyślij link",
+  "login.linkSentTitle": "Sprawdź skrzynkę",
+  "login.linkSent": "Jeśli {email} ma konto, wysłaliśmy link do logowania. Jest ważny 15 minut i działa tylko raz.",
+  "login.linkChecking": "Logowanie przez link…",
+  "login.linkInvalid": "Nieprawidłowy lub wygasły link. Poproś o nowy.",
+  "login.or": "lub",
+  "login.withEmail": "Zaloguj się linkiem e-mail",
+  "login.withPassword": "Zaloguj się nazwą użytkownika i hasłem",
+  "settings.email": "E-mail",
+  "settings.emailHint": "Służy do logowania linkiem e-mail, bez hasła.",
+  "settings.emailSaved": "E-mail zapisany"
 }

@@ -1,4 +1,4 @@
-import { Download, Gauge, Lock, Sparkles, Moon, Sun, History, LoaderCircle, Pause, Pencil, Play, Plus, Power, RotateCcw, Search, ShieldCheck, X } from 'lucide-react';
+import { Download, Gauge, Lock, Mail, MailCheck, Sparkles, Moon, Sun, History, LoaderCircle, Pause, Pencil, Play, Plus, Power, RotateCcw, Search, ShieldCheck, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Console } from './components/Console';
 import { UpgradeDialog } from './components/Upgrade';
@@ -78,14 +78,53 @@ function Root() {
   );
 }
 
+// Token do link mágico vem no fragmento (#magic=...): não vai para log de servidor nem para Referer.
+const magicFromHash = () => location.hash.match(/^#magic=([A-Za-z0-9_-]{20,128})$/)?.[1] ?? null;
+
 function Login({ onLogin }: { onLogin: (s: Session) => void }) {
   const { t } = useT();
+  const [mode, setMode] = useState<'password' | 'email'>('password');
+  const [magicEnabled, setMagicEnabled] = useState(false);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [email, setEmail] = useState('');
+  const [sentTo, setSentTo] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [checking, setChecking] = useState(() => !!magicFromHash());
   const [challenge, setChallenge] = useState<string | null>(null);
   const [code, setCode] = useState('');
+
+  useEffect(() => {
+    api.authOptions().then((o) => setMagicEnabled(o.magicLink)).catch(() => {});
+    const token = magicFromHash();
+    if (!token) return;
+    // Tira o token da barra de endereço antes de qualquer coisa: uso único, não deve ficar no histórico.
+    history.replaceState(null, '', location.pathname + location.search);
+    api
+      .verifyMagicLink(token)
+      .then((r) => ('mfaRequired' in r ? setChallenge(r.challenge) : onLogin(r)))
+      .catch(() => {
+        setMode('email');
+        setError(t('login.linkInvalid'));
+      })
+      .finally(() => setChecking(false));
+  }, []);
+
+  const toggle = () => {
+    setMode(mode === 'password' ? 'email' : 'password');
+    setError('');
+    setSentTo(null);
+  };
+
+  if (checking) {
+    return (
+      <main className="grid min-h-[calc(100dvh-56px)] place-items-center px-4">
+        <p className="flex items-center gap-2 text-ink-2" role="status"><LoaderCircle size={16} className="animate-spin" /> {t('login.linkChecking')}</p>
+      </main>
+    );
+  }
+
   return (
     <main className="grid min-h-[calc(100dvh-56px)] place-items-center px-4">
       <form
@@ -96,6 +135,10 @@ function Login({ onLogin }: { onLogin: (s: Session) => void }) {
           setError('');
           try {
             if (challenge) return onLogin(await api.mfaLogin(challenge, code));
+            if (mode === 'email') {
+              await api.requestMagicLink(email.trim());
+              return setSentTo(email.trim());
+            }
             const r = await api.login(username, password);
             if ('mfaRequired' in r) {
               setChallenge(r.challenge);
@@ -115,32 +158,61 @@ function Login({ onLogin }: { onLogin: (s: Session) => void }) {
             <span className="text-[15px] font-semibold tracking-[-0.01em]">{t('app.name')}</span>
           </span>
         </div>
-        <h1 className="text-[22px] font-semibold tracking-[-0.02em]">{t(challenge ? 'mfa.loginTitle' : 'login.title')}</h1>
-        <p className="mt-1 text-ink-2">{t(challenge ? 'mfa.loginSubtitle' : 'login.subtitle')}</p>
         {challenge ? (
-          <div className="mt-6 grid gap-4">
-            <Field label={t('mfa.code')} hint={t('mfa.codeHint')}>
-              <input className="input num tracking-[0.2em]" autoComplete="one-time-code" inputMode="text" maxLength={11} value={code} onChange={(e) => setCode(e.target.value.trim())} autoFocus />
-            </Field>
-            {error && <p className="text-[13px] text-danger" role="alert">{error}</p>}
-            <button className="btn btn-primary h-10" disabled={busy || code.length < 6}>
-              {busy && <LoaderCircle size={15} className="animate-spin" />} {t('mfa.verify')}
-            </button>
-            <button type="button" className="btn btn-ghost h-10" onClick={() => { setChallenge(null); setCode(''); setError(''); }}>{t('common.back')}</button>
+          <>
+            <h1 className="text-[22px] font-semibold tracking-[-0.02em]">{t('mfa.loginTitle')}</h1>
+            <p className="mt-1 text-ink-2">{t('mfa.loginSubtitle')}</p>
+            <div className="mt-6 grid gap-4">
+              <Field label={t('mfa.code')} hint={t('mfa.codeHint')}>
+                <input className="input num tracking-[0.2em]" autoComplete="one-time-code" inputMode="text" maxLength={11} value={code} onChange={(e) => setCode(e.target.value.trim())} autoFocus />
+              </Field>
+              {error && <p className="text-[13px] text-danger" role="alert">{error}</p>}
+              <button className="btn btn-primary h-10" disabled={busy || code.length < 6}>
+                {busy && <LoaderCircle size={15} className="animate-spin" />} {t('mfa.verify')}
+              </button>
+              <button type="button" className="btn btn-ghost h-10" onClick={() => { setChallenge(null); setCode(''); setError(''); }}>{t('common.back')}</button>
+            </div>
+          </>
+        ) : sentTo ? (
+          <div className="grid gap-4" role="status">
+            <span className="grid size-11 place-items-center rounded-full bg-brand-soft text-brand-ink"><MailCheck size={20} /></span>
+            <h1 className="text-[22px] font-semibold tracking-[-0.02em]">{t('login.linkSentTitle')}</h1>
+            <p className="text-ink-2">{t('login.linkSent', { email: sentTo })}</p>
+            <button type="button" className="btn btn-ghost h-10" onClick={() => setSentTo(null)}>{t('common.back')}</button>
           </div>
         ) : (
-        <div className="mt-6 grid gap-4">
-          <Field label={t('login.username')}>
-            <input className="input" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} autoFocus />
-          </Field>
-          <Field label={t('login.password')}>
-            <input className="input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-          </Field>
-          {error && <p className="text-[13px] text-danger" role="alert">{error}</p>}
-          <button className="btn btn-primary h-10" disabled={busy || !username || !password}>
-            {busy && <LoaderCircle size={15} className="animate-spin" />} {t('login.submit')}
-          </button>
-        </div>
+          <>
+            <h1 className="text-[22px] font-semibold tracking-[-0.02em]">{t('login.title')}</h1>
+            <p className="mt-1 text-ink-2">{t(mode === 'email' ? 'login.emailSubtitle' : 'login.subtitle')}</p>
+            <div className="mt-6 grid gap-4">
+              {mode === 'email' ? (
+                <Field label={t('login.email')}>
+                  <input className="input" type="email" autoComplete="email" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />
+                </Field>
+              ) : (
+                <>
+                  <Field label={t('login.username')}>
+                    <input className="input" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} autoFocus />
+                  </Field>
+                  <Field label={t('login.password')}>
+                    <input className="input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+                  </Field>
+                </>
+              )}
+              {error && <p className="text-[13px] text-danger" role="alert">{error}</p>}
+              <button className="btn btn-primary h-10" disabled={busy || (mode === 'email' ? !email.includes('@') : !username || !password)}>
+                {busy && <LoaderCircle size={15} className="animate-spin" />} {t(mode === 'email' ? 'login.sendLink' : 'login.submit')}
+              </button>
+              {(magicEnabled || mode === 'email') && (
+                <>
+                  <div className="flex items-center gap-3 text-[12px] text-ink-3" aria-hidden><span className="h-px flex-1 bg-line" />{t('login.or')}<span className="h-px flex-1 bg-line" /></div>
+                  <button type="button" className="btn btn-ghost h-10" onClick={toggle}>
+                    {mode === 'password' ? <><Mail size={15} /> {t('login.withEmail')}</> : <><Lock size={15} /> {t('login.withPassword')}</>}
+                  </button>
+                </>
+              )}
+            </div>
+          </>
         )}
       </form>
     </main>

@@ -373,5 +373,18 @@
   "settings.photoHint": "PNG, JPEG ou WebP. A foto é recortada em quadrado e reduzida para 256 px antes de enviar.",
   "settings.photoSaved": "Foto atualizada",
   "settings.languageAuto": "Automático ({name})",
-  "settings.languageHint": "Por padrão segue o idioma do navegador."
+  "settings.languageHint": "Por padrão segue o idioma do navegador.",
+  "login.email": "E-mail",
+  "login.emailSubtitle": "Enviaremos um link de acesso para o seu e-mail.",
+  "login.sendLink": "Enviar link",
+  "login.linkSentTitle": "Confira seu e-mail",
+  "login.linkSent": "Se {email} tiver uma conta, enviamos um link de acesso. Ele vale por 15 minutos e só funciona uma vez.",
+  "login.linkChecking": "Entrando pelo link…",
+  "login.linkInvalid": "Link inválido ou expirado. Peça outro.",
+  "login.or": "ou",
+  "login.withEmail": "Entrar com link por e-mail",
+  "login.withPassword": "Entrar com usuário e senha",
+  "settings.email": "E-mail",
+  "settings.emailHint": "Usado para entrar com link por e-mail, sem senha.",
+  "settings.emailSaved": "E-mail salvo"
 }

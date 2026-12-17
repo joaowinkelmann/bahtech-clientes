@@ -54,6 +54,18 @@ Opcional, em Console → Segurança: TOTP (RFC 6238) com QR, 10 códigos de recu
 segredo cifrado com AES-256-GCM, anti-replay e bloqueio após 5 erros. Perdeu o celular e os códigos?
 `SUPERADMIN_MFA_RESET=true` no `.env` desliga o MFA no próximo start.
 
+## Login por link mágico (e-mail)
+
+Na tela de login, "Entrar com link por e-mail" manda um link de uso único (15 min) para o e-mail que o
+usuário cadastrou em Configurações da conta → Perfil. Só o hash SHA-256 do token fica no banco, o token
+vai no fragmento da URL (`#magic=`, fora de logs e do Referer) e é trocado por sessão num POST, para
+scanners de link de antivírus não gastarem o token. A resposta é a mesma com ou sem conta (sem
+enumeração), há limite por e-mail e por IP, e quem tem MFA ainda passa pelo segundo fator.
+
+O envio passa por uma fila transacional (`email_outbox`) com retry (1, 5, 30 e 120 min) e provedor
+plugável (`MAIL_PROVIDER`). O estudo de provedores (Resend, Cloudflare Email Service, Postmark, SES)
+está em [docs/mensageria.md](docs/mensageria.md).
+
 ## Segurança do front
 
 Trusted Types obrigatório, CSP sem script inline, COOP/CORP, `no-store` na API e `Clear-Site-Data` no logout.

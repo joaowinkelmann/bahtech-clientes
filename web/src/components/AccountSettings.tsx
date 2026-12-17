@@ -1,4 +1,4 @@
-import { Bot, Camera, Languages, LoaderCircle, LogOut, Trash2, UserRound } from 'lucide-react';
+import { Bot, Camera, Languages, LoaderCircle, LogOut, Mail, Trash2, UserRound } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { browserLocale, LOCALES, useT, type LocalePreference } from '../i18n';
 import { api, type Session } from '../lib/api';
@@ -23,6 +23,42 @@ export function Avatar({ session, size = 32 }: { session: Session; size?: number
     >
       {initials(session.actor.name)}
     </span>
+  );
+}
+
+/** E-mail usado no login por link. Vazio remove. */
+function EmailField({ session, onRefresh, toast }: { session: Session; onRefresh: () => void; toast: Toast }) {
+  const { t } = useT();
+  const [email, setEmail] = useState(session.email ?? '');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => setEmail(session.email ?? ''), [session.email]);
+  const dirty = email.trim().toLowerCase() !== (session.email ?? '');
+  return (
+    <form
+      className="grid max-w-sm gap-1.5 border-t border-line pt-5"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setBusy(true);
+        try {
+          await api.setEmail(email.trim() || null);
+          onRefresh();
+          toast(t('settings.emailSaved'));
+        } catch (err) {
+          toast(err instanceof Error ? err.message : t('common.failed'), 'error');
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <label htmlFor="settings-email" className="text-[13px] font-medium">{t('settings.email')}</label>
+      <div className="flex gap-2">
+        <input id="settings-email" className="input min-w-0 flex-1" type="email" autoComplete="email" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} />
+        <button className="btn btn-ghost" disabled={busy || !dirty}>
+          {busy ? <LoaderCircle size={14} className="animate-spin" /> : <Mail size={14} />} {t('common.save')}
+        </button>
+      </div>
+      <span className="text-[12.5px] text-ink-3">{t('settings.emailHint')}</span>
+    </form>
   );
 }
 
@@ -137,6 +173,7 @@ export function AccountSettings(props: {
                 )}
               </div>
               <p className="text-[12.5px] text-ink-3">{t('settings.photoHint')}</p>
+              {props.session.actor.role !== 'SUPERADMIN' && <EmailField session={props.session} onRefresh={props.onRefresh} toast={props.toast} />}
             </div>
           )}
 
