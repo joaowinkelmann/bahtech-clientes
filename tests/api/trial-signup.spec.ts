@@ -13,10 +13,11 @@ it('abre uma avaliação isolada por e-mail e bloqueia mutações depois que ela
   expect((await call('POST', '/api/auth/trial', { body: { email: 'trial@example.org' } })).status).toBe(202);
   await c.outbox.drain();
   const token = mailer.sent.at(-1)?.text.match(/#trial=([\w-]+)/)?.[1];
-  const created = await call('POST', '/api/auth/trial/complete', { body: { token, username: 'trial-user', name: 'Trial User', password: 'senha-forte-12345' } });
+  const trialPassword = '189203012389012390129038123238472234';
+  const created = await call('POST', '/api/auth/trial/complete', { body: { token, username: 'trial-user', name: 'Trial User', password: trialPassword } });
   expect(created.status).toBe(200);
   expect(created.headers.get('set-cookie')).toContain('HttpOnly');
-  const accountToken = await login('trial-user', 'senha-forte-12345');
+  const accountToken = await login('trial-user', trialPassword);
   expect((await call('GET', '/api/customers', { token: accountToken })).json.total).toBe(0);
   const customer = await call('POST', '/api/customers', { token: accountToken, body: customerBody });
   expect(customer.status).toBe(201);
