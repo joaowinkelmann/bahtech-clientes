@@ -34,7 +34,7 @@ jobs:
       - name: Dependências vulneráveis (bun audit)
         run: bun audit --audit-level=high
       - name: Vulnerabilidades e misconfig no repositório (Trivy fs)
-        uses: aquasecurity/trivy-action@0.33.1
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
           scanners: vuln,secret,misconfig
@@ -105,7 +105,7 @@ jobs:
             --build-arg GIT_SHA=${{ github.sha }} \
             --build-arg BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ) .
       - name: Scan da imagem (Trivy)
-        uses: aquasecurity/trivy-action@0.33.1
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: bahtech-clientes:${{ steps.v.outputs.version }}
           severity: HIGH,CRITICAL

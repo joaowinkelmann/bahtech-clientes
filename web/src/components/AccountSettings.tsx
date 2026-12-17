@@ -64,6 +64,11 @@ export function AccountSettings(props: {
     ...(hasAi ? [{ id: 'ai' as const, icon: Bot, label: t('connect.title') }] : []),
   ];
 
+  async function logout() {
+    await api.logout().catch(() => {});
+    props.onLogout();
+  }
+
   async function upload(f: File) {
     setBusy(true);
     try {
@@ -93,11 +98,8 @@ export function AccountSettings(props: {
             </button>
           ))}
           <button
-            className="flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-left text-[13.5px] text-ink-2 hover:bg-idle-soft/60 md:mt-auto"
-            onClick={async () => {
-              await api.logout().catch(() => {});
-              props.onLogout();
-            }}
+            className="hidden shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-left text-[13.5px] text-ink-2 hover:bg-idle-soft/60 md:mt-auto md:flex"
+            onClick={logout}
           >
             <LogOut size={15} /> {t('header.logout')}
           </button>
@@ -153,6 +155,10 @@ export function AccountSettings(props: {
 
           {section === 'ai' && hasAi && <ConnectAiPanel active={props.open && section === 'ai'} toast={props.toast} />}
         </div>
+        {/* No celular o menu vira abas no topo; sair fica no fim, sempre visível. */}
+        <button className="btn btn-ghost w-full md:hidden" onClick={logout}>
+          <LogOut size={15} /> {t('header.logout')}
+        </button>
       </div>
     </Dialog>
   );
