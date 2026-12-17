@@ -74,6 +74,8 @@ export const api = {
   oauthConsent: (id: string, approve: boolean) => req<Routes['access']['oauth'][':id']['post']>('POST', `/api/access/oauth/${id}`, { approve }),
   authOptions: () => req<Routes['auth']['options']['get']>('GET', '/api/auth/options'),
   requestTrial: (email: string) => req<Routes['auth']['trial']['post']>('POST', '/api/auth/trial', { email }),
+  trialInvitation: (token: string) =>
+    req<Routes['auth']['trial']['invitation']['post']>('POST', '/api/auth/trial/invitation', { token }),
   completeTrial: (body: Routes['auth']['trial']['complete']['post']['body']) =>
     req<Routes['auth']['trial']['complete']['post']>('POST', '/api/auth/trial/complete', body),
   requestMagicLink: (email: string) => req<Routes['auth']['magic-link']['post']>('POST', '/api/auth/magic-link', { email }),

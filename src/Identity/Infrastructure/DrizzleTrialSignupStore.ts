@@ -17,6 +17,12 @@ export class DrizzleTrialSignupStore implements TrialSignupStore {
     return rows.length > 0;
   }
 
+  async findEmail(hash: string, now: Date) {
+    const [invitation] = await this.db.select({ email: trialInvitations.email }).from(trialInvitations)
+      .where(and(eq(trialInvitations.hash, hash), gt(trialInvitations.expiresAt, now)));
+    return invitation?.email ?? null;
+  }
+
   async complete(hash: string, now: Date, user: Omit<UserRecord, 'email'>) {
     return this.db.transaction(async (tx) => {
       const where = and(eq(trialInvitations.hash, hash), gt(trialInvitations.expiresAt, now));

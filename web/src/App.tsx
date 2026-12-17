@@ -143,6 +143,7 @@ function Login({ platform, magicToken, onLogin }: { platform: boolean; magicToke
   const [trialAvailable, setTrialAvailable] = useState(false);
   const [trialToken] = useState(() => platform ? null : trialFromHash());
   const [trialStep, setTrialStep] = useState<'request' | 'sent' | 'complete' | null>(() => trialToken ? 'complete' : null);
+  const [trialEmail, setTrialEmail] = useState('');
   const [trialName, setTrialName] = useState('');
   const mode = selectedMode ?? (magicEnabled ? 'email' : 'password');
   const [password, setPassword] = useState('');
@@ -161,6 +162,15 @@ function Login({ platform, magicToken, onLogin }: { platform: boolean; magicToke
   useEffect(() => {
     if (challenge || sentTo) formRef.current?.focus();
   }, [challenge, sentTo, checking]);
+
+  useEffect(() => {
+    if (!trialToken) return;
+    let active = true;
+    api.trialInvitation(trialToken)
+      .then(({ email }) => { if (active) setTrialEmail(email); })
+      .catch(() => { if (active) setError(t('login.linkInvalid')); });
+    return () => { active = false; };
+  }, [trialToken, t]);
 
   useEffect(() => {
     if (platform) return;
@@ -216,6 +226,7 @@ function Login({ platform, magicToken, onLogin }: { platform: boolean; magicToke
                   return;
                 }
                 if (trialStep === 'complete' && trialToken) {
+                  if (!trialEmail) return;
                   if (!passwordVisible && password !== confirmPassword) {
                     setError(t('trial.passwordMismatch'));
                     return;
@@ -250,14 +261,17 @@ function Login({ platform, magicToken, onLogin }: { platform: boolean; magicToke
                       <Field label={t('login.email')}>
                         <input className="input" type="email" autoComplete="email" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} required />
                       </Field>
-                    ) : (
+                    ) : trialEmail ? (
                       <>
                         <Field label={t('trial.name')}>
                           <input className="input" type="text" autoComplete="name" minLength={2} maxLength={80} value={trialName} onChange={(e) => setTrialName(e.target.value)} required />
                         </Field>
+                        <Field label={t('login.email')}>
+                          <input className="input bg-idle-soft text-ink-2" type="email" name="email" autoComplete="username" value={trialEmail} readOnly />
+                        </Field>
                         <div className="relative">
                           <Field label={t('login.password')}>
-                            <input id="trial-password" className="input pr-12" type={passwordVisible ? 'text' : 'password'} autoComplete="new-password" minLength={12} maxLength={256} value={password} onChange={(e) => setPassword(e.target.value)} required />
+                            <input id="trial-password" name="password" className="input pr-12" type={passwordVisible ? 'text' : 'password'} autoComplete="new-password" minLength={12} maxLength={256} value={password} onChange={(e) => setPassword(e.target.value)} required />
                           </Field>
                           <button type="button" className="btn btn-ghost absolute right-0 bottom-0 size-11 p-0" aria-label={t('login.showPassword')} aria-pressed={passwordVisible} aria-controls="trial-password" onClick={() => { setPasswordVisible((visible) => !visible); setError(''); }}>
                             {passwordVisible ? <EyeOff size={18} aria-hidden /> : <Eye size={18} aria-hidden />}
@@ -267,9 +281,9 @@ function Login({ platform, magicToken, onLogin }: { platform: boolean; magicToke
                           <input className="input" type="password" autoComplete="new-password" maxLength={256} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required />
                         </Field>}
                       </>
-                    )}
+                    ) : !error ? <p role="status" className="text-ink-2">{t('app.loading')}</p> : null}
                     {error && <p className="text-[13px] text-danger" role="alert">{error}</p>}
-                    <button className="btn btn-primary" disabled={busy}>{t(trialStep === 'complete' ? 'trial.start' : 'login.sendLink')}</button>
+                    <button className="btn btn-primary" disabled={busy || (trialStep === 'complete' && !trialEmail)}>{t(trialStep === 'complete' ? 'trial.start' : 'login.sendLink')}</button>
                   </>
                 )}
                 <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => { setTrialStep(null); setError(''); }}>{t('common.back')}</button>

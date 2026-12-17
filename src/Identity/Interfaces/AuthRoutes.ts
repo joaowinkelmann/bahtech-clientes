@@ -167,6 +167,16 @@ export const authRoutes = (c: Container, ipLimiter = new IpLimiter(Number(proces
       set.status = 202;
       return { ok: true };
     }, { body: t.Object({ email: t.String({ maxLength: 254 }) }) })
+    .post('/trial/invitation', async ({ body, request, server, set }) => {
+      if (!ipLimiter.allow(`trial-invitation:${clientIp(c, request, server) ?? 'unknown'}`)) {
+        set.status = 429;
+        return { error: 'Muitas tentativas. Aguarde um minuto.' };
+      }
+      return { email: await c.trialSignup.invitationEmail(body.token) };
+    }, {
+      body: t.Object({ token: t.String({ minLength: 43, maxLength: 43 }) }),
+      detail: { tags: ['Auth'], summary: 'Consulta o e-mail do convite sem consumir o token' },
+    })
     .post('/trial/complete', async ({ body, request, server, set, startSession }) => {
       if (!ipLimiter.allow(`trial-complete:${clientIp(c, request, server) ?? 'unknown'}`)) {
         set.status = 429;

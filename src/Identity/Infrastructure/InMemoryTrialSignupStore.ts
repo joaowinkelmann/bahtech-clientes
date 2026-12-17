@@ -18,6 +18,11 @@ export class InMemoryTrialSignupStore implements TrialSignupStore {
     return true;
   }
 
+  async findEmail(hash: string, now: Date) {
+    const invitation = this.invitations.get(hash);
+    return invitation && invitation.expiresAt > now ? invitation.email : null;
+  }
+
   async complete(hash: string, now: Date, user: Omit<UserRecord, 'email'>) {
     const invitation = this.invitations.get(hash);
     if (!invitation || invitation.expiresAt <= now) return null;

@@ -20,8 +20,11 @@ it('só cria uma conta isolada após confirmação e inicia a duração no cadas
   now = new Date('2026-12-17T12:10:00Z');
   const trialPassword = 'local-test-password';
   const input = { name: 'Operação Teste', password: trialPassword };
+  expect(await signup.invitationEmail(token)).toBe('admin@example.org');
+  expect(await signup.invitationEmail(token)).toBe('admin@example.org');
   const account = await signup.complete(token, input);
   expect(account).toMatchObject({ email: 'admin@example.org', selfService: true, plan: 'FREE', trialPlan: 'PRO', trialEndsAt: new Date('2026-12-31T12:10:00Z') });
   await expect(signup.complete(token, input)).rejects.toThrow();
+  await expect(signup.invitationEmail(token)).rejects.toThrow();
   expect(await users.list()).toHaveLength(1);
 });

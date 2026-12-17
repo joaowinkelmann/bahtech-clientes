@@ -13,6 +13,10 @@ it('abre uma avaliação isolada por e-mail e bloqueia mutações depois que ela
   expect((await call('POST', '/api/auth/trial', { body: { email: 'trial@example.org' } })).status).toBe(202);
   await c.outbox.drain();
   const token = mailer.sent.at(-1)?.text.match(/#trial=([\w-]+)/)?.[1];
+  const invitation = await call('POST', '/api/auth/trial/invitation', { body: { token } });
+  expect(invitation.status).toBe(200);
+  expect(invitation.json).toEqual({ email: 'trial@example.org' });
+  expect(invitation.headers.get('cache-control')).toBe('no-store');
   const trialPassword = '189203012389012390129038123238472234';
   expect((await call('POST', '/api/auth/trial/complete', { body: { token, name: 'Trial User' } })).status).toBe(422);
   const created = await call('POST', '/api/auth/trial/complete', { body: { token, name: 'Trial User', password: trialPassword } });

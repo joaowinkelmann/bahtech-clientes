@@ -9,5 +9,6 @@ export interface TrialInvitation {
 
 export interface TrialSignupStore {
   invite(invitation: TrialInvitation, cooldownStart: Date): Promise<boolean>;
+  findEmail(hash: string, now: Date): Promise<string | null>;
   complete(hash: string, now: Date, user: Omit<UserRecord, 'email'>): Promise<UserRecord | null>;
 }

@@ -41,6 +41,13 @@ export class TrialSignupService {
     }));
   }
 
+  async invitationEmail(token: string): Promise<string> {
+    if (!/^[\w-]{43}$/.test(token)) throw new DomainError('Link inválido ou expirado', 'token');
+    const email = await this.store.findEmail(sha256(token), this.options.now?.() ?? new Date());
+    if (!email) throw new DomainError('Link inválido ou expirado', 'token');
+    return email;
+  }
+
   async complete(token: string, input: { name: string; password: string }) {
     if (!/^[\w-]{43}$/.test(token)) throw new DomainError('Link inválido ou expirado', 'token');
     const trial = await this.options.policy();
