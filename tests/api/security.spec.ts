@@ -42,13 +42,20 @@ describe('Cabeçalhos de segurança', () => {
 });
 
 describe('CSP do app web', () => {
-  it('produção: bloqueia plugins, força https e avisa sobre Trusted Types', () => {
-    const { enforce, reportOnly } = buildCsp({ isProd: true, basePath: '/bahtech' });
+  it('produção: bloqueia plugins, força https e exige Trusted Types', () => {
+    const { enforce, reportOnly } = buildCsp({ isProd: true, basePath: '/bahtech', payments: { provider: 'fake' } });
     expect(enforce).toContain("object-src 'none'");
     expect(enforce).toContain('upgrade-insecure-requests');
     expect(enforce).toContain("frame-ancestors 'none'");
+    expect(enforce).toContain("require-trusted-types-for 'script'");
+    expect(enforce).toContain('report-uri /bahtech/api/csp-report');
+    expect(reportOnly).toBeUndefined();
+  });
+
+  it('com Mercado Pago real, Trusted Types fica em observação (o SDK injeta HTML)', () => {
+    const { enforce, reportOnly } = buildCsp({ isProd: true, basePath: '', payments: { provider: 'mercadopago' } });
+    expect(enforce).not.toContain('require-trusted-types-for');
     expect(reportOnly).toContain("require-trusted-types-for 'script'");
-    expect(reportOnly).toContain('report-uri /bahtech/api/csp-report');
   });
 
   it('desenvolvimento não força https (localhost em http)', () => {

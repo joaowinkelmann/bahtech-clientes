@@ -16,10 +16,11 @@ import { adminRoutes, metricsRoute } from './System/Interfaces/AdminRoutes';
 import { systemRoutes } from './System/Interfaces/SystemRoutes';
 
 /**
- * CSP do app web. `enforce` bloqueia; `reportOnly` mede Trusted Types antes de virar regra
- * (o SDK do Mercado Pago ainda injeta HTML por innerHTML, então só observamos por enquanto).
+ * CSP do app web. O React não usa sinks de HTML, então Trusted Types é regra
+ * (`trusted-types 'none'`: nenhum innerHTML/eval de string). Com o Mercado Pago real,
+ * o SDK do Brick injeta HTML, e aí Trusted Types fica só em observação (Report-Only).
  */
-export function buildCsp(cfg: { isProd: boolean; basePath: string }) {
+export function buildCsp(cfg: { isProd: boolean; basePath: string; payments?: { provider: string } }) {
   const report = `${cfg.basePath}/api/csp-report`;
   const enforce = [
     "default-src 'self'",
@@ -40,8 +41,11 @@ export function buildCsp(cfg: { isProd: boolean; basePath: string }) {
     ...(cfg.isProd ? ['upgrade-insecure-requests'] : []),
     `report-uri ${report}`,
   ].join('; ');
-  const reportOnly = ["require-trusted-types-for 'script'", "trusted-types 'none'", `report-uri ${report}`].join('; ');
-  return { enforce, reportOnly };
+  const trustedTypes = ["require-trusted-types-for 'script'", "trusted-types 'none'"];
+  if (cfg.payments?.provider === 'mercadopago') {
+    return { enforce, reportOnly: [...trustedTypes, `report-uri ${report}`].join('; ') };
+  }
+  return { enforce: [enforce, ...trustedTypes].join('; '), reportOnly: undefined };
 }
 
 /** Rotas usadas por clientes de fora do navegador do app (CLIs, IDEs, claude.ai): CORS aberto, sem cookie. */
@@ -160,12 +164,13 @@ export function createApp(c: Container, opts: { webDist?: string } = {}) {
       const rel = decodeURIComponent(path).replace(/^\/+/, '').replace(/\.\.+/g, '');
       const file = Bun.file(join(webDist, rel));
       set.headers['Content-Security-Policy'] = csp.enforce;
-      set.headers['Content-Security-Policy-Report-Only'] = csp.reportOnly;
+      if (csp.reportOnly) set.headers['Content-Security-Policy-Report-Only'] = csp.reportOnly;
       if (rel && (await file.exists())) {
         if (rel.startsWith('assets/')) set.headers['Cache-Control'] = 'public, max-age=31536000, immutable';
         return file;
       }
-      set.headers['Cache-Control'] = 'no-cache';
+      // no-transform: impede a Cloudflare de injetar scripts (beacon, detecção de bots) que a CSP bloquearia.
+      set.headers['Cache-Control'] = 'no-cache, no-transform';
       return index;
     });
   }
