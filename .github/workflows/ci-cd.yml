@@ -41,6 +41,9 @@ jobs:
           severity: HIGH,CRITICAL
           exit-code: "1"
           ignore-unfixed: true
+          # Pacotes publicam o bun.lock de desenvolvimento deles (ex.: @elysia/cors com elysia 1.4.0).
+          # Não é o que roda: a versão instalada vem do bun.lock da raiz, que continua sendo verificado.
+          skip-files: "**/node_modules/**/bun.lock"
 
   test:
     name: Typecheck, testes e build
@@ -111,6 +114,7 @@ jobs:
           severity: HIGH,CRITICAL
           exit-code: "1"
           ignore-unfixed: true
+          skip-files: "**/node_modules/**/bun.lock"
       - name: SBOM (CycloneDX)
         uses: anchore/sbom-action@v0
         with:
