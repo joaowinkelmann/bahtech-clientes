@@ -30,6 +30,35 @@ Desafio técnico Bahtech: CRUD de clientes em tela única, ampliado para um back
 - **MCP** (`src/Mcp`): `buscar_clientes`, `obter_cliente`, `resumo_clientes`, `consultar_cep`, `cadastrar_cliente`, `atualizar_cliente`, `alterar_status_cliente`, `historico_cliente`. As ferramentas aparecem **conforme o papel** do token e passam pelos mesmos casos de uso (RBAC + auditoria `via=mcp`).
 - **Versão visível:** rodapé com `vX.Y.Z · commit · ambiente`. Avisa se o front está desatualizado em relação à API. Também em `GET /api/version` e no header `X-App-Version`.
 
+## No ar
+
+**https://joaowinkelmann.com/bahtech/** (minuano, atrás do nginx e da Cloudflare). Uma conta por plano:
+`free.demo`, `pro.demo`, `enterprise.demo` (canal Canary), `trial.demo` (Free com 14 dias de Pro),
+`moderador.demo` e `leitor.demo`, criadas por `bun run db:seed` com a senha `DEMO_PASSWORD`.
+
+## Conectar IA (MCP com OAuth 2.1 e API keys)
+
+Botão **Conectar IA**: escolha o cliente (Claude Code, Claude Desktop, Gemini CLI, Codex CLI, Cursor, VS Code)
+e copie o comando pronto, por login ou por API key.
+
+- **OAuth 2.1:** metadados RFC 8414 e RFC 9728, registro dinâmico de cliente (RFC 7591), PKCE S256 obrigatório,
+  código de uso único (2 min), access token de 1 h e refresh de 30 dias com rotação; reuso de refresh revoga o acesso.
+  O consentimento acontece na própria tela do app.
+- **API keys:** escopo leitura ou leitura e escrita, validade, revogação na hora. Só o hash SHA-256 fica no banco
+  e o token `bt_…` só vale em `/mcp`.
+- As ferramentas do MCP aparecem conforme o papel do usuário **e** o escopo concedido.
+
+## MFA do superadmin
+
+Opcional, em Console → Segurança: TOTP (RFC 6238) com QR, 10 códigos de recuperação de uso único,
+segredo cifrado com AES-256-GCM, anti-replay e bloqueio após 5 erros. Perdeu o celular e os códigos?
+`SUPERADMIN_MFA_RESET=true` no `.env` desliga o MFA no próximo start.
+
+## Segurança do front
+
+Trusted Types obrigatório, CSP sem script inline, COOP/CORP, `no-store` na API e `Clear-Site-Data` no logout.
+A análise de SSR (não compensa para um back-office logado) está em [docs/seguranca.md](docs/seguranca.md).
+
 ## Console do superadmin (DevOps)
 
 Botão **Console** (só superadmin), com atualização a cada 5 s:
@@ -117,7 +146,8 @@ Para usar o sandbox: crie uma aplicação em *Suas integrações*, copie as cred
 
 ## i18n
 
-- `web/src/i18n/{pt-BR,en}.json`, `t('chave', vars)` tipado (`MessageKey` derivado do pt-BR) e seletor de idioma no topo.
+- 10 idiomas em `web/src/i18n/`: pt-BR, en, es, fr, de, it, nl, pl, ja e zh-CN. `t('chave', vars)` tipado (`MessageKey` derivado do pt-BR) e seletor com o nome nativo de cada idioma.
+- Só o pt-BR vai no bundle principal; os outros viram chunks carregados antes da primeira pintura, escolhidos por `navigator.languages`.
 - `bun run i18n:check` (roda no CI) falha com: chave faltando ou sobrando entre idiomas, `{placeholders}` divergentes, tradução vazia, `t('x')` sem chave, chave sem uso e **texto literal visível em JSX** (texto entre tags e atributos `placeholder`/`title`/`aria-label`/`alt`/`label`). Escape consciente: `i18n-ignore` na linha.
 
 ## Arquitetura (DDD)
@@ -176,7 +206,7 @@ claude mcp add --transport http bahtech http://localhost:8080/mcp --header "Auth
 1. **security:** gitleaks (segredos no histórico), `bun audit`, Trivy fs (vulns, segredos, misconfig).
 2. **test:** typecheck, `i18n:check`, testes com Postgres descartável, cobertura mínima de 80%, build.
 3. **release** (só na `main`): semver calculado dos commits convencionais, build da imagem, Trivy na imagem, SBOM CycloneDX, tag e GitHub Release.
-4. **deploy** (runner self-hosted, environment `production` com aprovação): rsync + `.scripts/run.sh`.
+4. **deploy** (runner self-hosted com rótulo `bahtech`, environment `production` com aprovação): rsync para `~/projects/bahtech-app` + `.scripts/run.sh`. Como ligar: [docs/github.md](docs/github.md).
 
 O `run.sh` recusa `.env` com segredos vazios ou de exemplo, faz backup da imagem anterior, builda com N-1 CPUs, sobe e só considera saudável quando `/api/version` responde **a versão nova**. Se não, faz rollback.
 

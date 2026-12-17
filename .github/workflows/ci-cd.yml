@@ -122,16 +122,22 @@ jobs:
   deploy:
     name: Deploy (minuano)
     needs: release
-    runs-on: self-hosted
-    environment: production # aprovação manual configurável no GitHub
+    # Runner do próprio repositório na minuano (ver docs/github.md); o rótulo evita cair no runner da org.
+    runs-on: [self-hosted, bahtech]
+    environment:
+      name: production # aprovação manual configurável no GitHub
+      url: https://joaowinkelmann.com/bahtech/
     concurrency: { group: production, cancel-in-progress: false }
     steps:
       - uses: actions/checkout@v6
         with: { persist-credentials: false }
-      - name: Sincronizar arquivos
-        run: rsync -a --delete ./ ~/projects/bahtech/ --exclude .git --exclude .github --exclude node_modules --exclude .env
+      - name: Sincronizar arquivos (o .env do servidor nunca sai de lá)
+        run: rsync -a --delete ./ ~/projects/bahtech-app/ --exclude .git --exclude .github --exclude node_modules --exclude dist --exclude .env
       - name: Subir com rollback automático
+        working-directory: /home/ubuntu/projects/bahtech-app
         env:
           APP_VERSION: ${{ needs.release.outputs.version }}
           GIT_SHA: ${{ github.sha }}
-        run: ~/projects/bahtech/.scripts/run.sh
+        run: bash .scripts/run.sh
+      - name: Conferir no endereço público
+        run: curl -fsS https://joaowinkelmann.com/bahtech/api/version
