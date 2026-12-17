@@ -48,15 +48,30 @@ if (import.meta.main) {
     await c.customers.changeStatus(root, ids[4], 'inactivate', 'Encerrou o contrato', { via: 'system' });
     console.log(`seed: ${ids.length} clientes de demonstração`);
   }
-  // admin.demo é a "conta"; moderador e leitor pertencem a ela e herdam plano/trial.
+  // Uma conta (admin) por plano, para ver as diferenças na tela. Moderador e leitor pertencem à conta Enterprise.
   const password = process.env.DEMO_PASSWORD ?? 'demo-senha-123';
-  await c.users.create(root, { username: 'admin.demo', name: 'Admin Demo', role: Role.Admin, password }).catch(() => {});
-  const account = (await c.users.list(root)).find((u) => u.username === 'admin.demo');
-  if (account) {
-    const owner = { id: account.id, name: account.name, role: Role.Admin };
+  const list = async () => c.users.list(root);
+  const accounts = [
+    ['admin.demo', 'Admin Demo', 'FREE'],
+    ['free.demo', 'Conta Free', 'FREE'],
+    ['pro.demo', 'Conta Pro', 'PRO'],
+    ['enterprise.demo', 'Conta Enterprise', 'ENTERPRISE'],
+    ['trial.demo', 'Conta em Trial', 'FREE'],
+  ] as const;
+  for (const [username, name, plan] of accounts) {
+    await c.users.create(root, { username, name, role: Role.Admin, password, plan }).catch(() => {});
+  }
+  const byName = (u: string) => list().then((all) => all.find((x) => x.username === u));
+  const trial = await byName('trial.demo');
+  if (trial && !trial.trialPlan) await c.billing.grantTrial(root, trial.id, 'PRO', 14);
+  const ent = await byName('enterprise.demo');
+  if (ent) {
+    if (ent.releaseChannel === 'default') await c.users.setChannel(root, ent.id, 'canary');
+    const owner = { id: ent.id, name: ent.name, role: Role.Admin };
     for (const [username, name, role] of [['moderador.demo', 'Moderador Demo', Role.Moderator], ['leitor.demo', 'Leitor Demo', Role.Viewer]] as const) {
       await c.users.create(owner, { username, name, role, password }).catch(() => {});
     }
   }
+  console.log('seed: contas free.demo, pro.demo, enterprise.demo (canal canary), trial.demo (Pro por 14 dias), moderador.demo e leitor.demo');
   await c.close();
 }

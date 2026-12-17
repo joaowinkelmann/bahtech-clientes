@@ -47,7 +47,9 @@ export function loadConfig(): Config {
       const accessToken = env('MP_ACCESS_TOKEN', '')!;
       const requested = env('PAYMENTS_PROVIDER', accessToken ? 'mercadopago' : isProd ? 'disabled' : 'fake');
       // O gateway fake aprova tudo: jamais em produção.
-      const provider = requested === 'mercadopago' && accessToken ? 'mercadopago' : requested === 'fake' && !isProd ? 'fake' : 'disabled';
+      // Exceção explícita para ambientes de demonstração públicos: PAYMENTS_ALLOW_FAKE=true.
+      const fakeOk = !isProd || env('PAYMENTS_ALLOW_FAKE', 'false') === 'true';
+      const provider = requested === 'mercadopago' && accessToken ? 'mercadopago' : requested === 'fake' && fakeOk ? 'fake' : 'disabled';
       return { provider, accessToken, publicKey: env('MP_PUBLIC_KEY', '')!, webhookSecret: env('MP_WEBHOOK_SECRET', '')! } as const;
     })(),
     mfa: {
