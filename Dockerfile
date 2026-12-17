@@ -19,6 +19,8 @@ LABEL org.opencontainers.image.title="bahtech-clientes" \
       org.opencontainers.image.version="${APP_VERSION}" \
       org.opencontainers.image.revision="${GIT_SHA}" \
       org.opencontainers.image.created="${BUILD_TIME}"
+# A imagem base atrasa os patches do Alpine (openssl, busybox): aplica antes de rodar.
+RUN apk upgrade --no-cache
 ENV NODE_ENV=production APP_VERSION=${APP_VERSION} GIT_SHA=${GIT_SHA} BUILD_TIME=${BUILD_TIME} PORT=8080
 WORKDIR /app
 # Só o bundle, as migrações e os assets: sem node_modules, sem código-fonte.
