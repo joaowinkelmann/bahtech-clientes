@@ -96,7 +96,7 @@
   "form.saved": "更改已保存",
   "form.saveFailed": "无法保存",
   "form.err.name": "请输入客户名称",
-  "form.err.cpf": "CPF 必须为 11 位数字",
+  "form.err.cpf": "请输入有效的 CPF。",
   "form.err.phone": "请输入带区号的电话",
   "form.err.cep": "CEP 必须为 8 位数字",
   "form.err.city": "请输入城市",

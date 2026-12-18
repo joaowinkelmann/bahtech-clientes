@@ -96,7 +96,7 @@
   "form.saved": "Cambios guardados",
   "form.saveFailed": "No se pudo guardar",
   "form.err.name": "Escribe el nombre del cliente",
-  "form.err.cpf": "El CPF debe tener 11 dígitos",
+  "form.err.cpf": "Introduce un CPF válido.",
   "form.err.phone": "Teléfono con código de área",
   "form.err.cep": "El CEP debe tener 8 dígitos",
   "form.err.city": "Escribe la ciudad",

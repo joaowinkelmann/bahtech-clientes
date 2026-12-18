@@ -96,7 +96,7 @@
   "form.saved": "Changes saved",
   "form.saveFailed": "Couldn't save",
   "form.err.name": "Enter the customer's name",
-  "form.err.cpf": "CPF must have 11 digits",
+  "form.err.cpf": "Enter a valid CPF.",
   "form.err.phone": "Phone with area code",
   "form.err.cep": "CEP must have 8 digits",
   "form.err.city": "Enter the city",

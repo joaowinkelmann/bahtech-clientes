@@ -1,3 +1,4 @@
+import { Cpf } from '../../../src/Customers/Domain/Cpf';
 import { LoaderCircle } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { api, ApiError, UFS, type Customer, type FieldIssue } from '../lib/api';
@@ -28,7 +29,7 @@ function fromCustomer(c: Customer): Form {
 function localErrors(f: Form): Record<string, MessageKey> {
   const e: Record<string, MessageKey> = {};
   if (f.name.trim().length < 2) e.name = 'form.err.name';
-  if (digits(f.cpf).length !== 11) e.cpf = 'form.err.cpf';
+  if (!Cpf.isValid(f.cpf)) e.cpf = 'form.err.cpf';
   if (![10, 11].includes(digits(f.phone).length)) e.phone = 'form.err.phone';
   if (digits(f.cep).length !== 8) e['address.cep'] = 'form.err.cep';
   if (!f.city.trim()) e['address.city'] = 'form.err.city';
@@ -154,7 +155,17 @@ export function CustomerForm(props: { open: boolean; editing: Customer | null; o
           {input('name', 'name', { autoComplete: 'off', maxLength: 120, autoFocus: true })}
         </Field>
         <Field label={t('form.cpf')} error={errors.cpf} className="sm:col-span-3">
-          {input('cpf', 'cpf', { inputMode: 'numeric', placeholder: '000.000.000-00', className: 'input num' }, maskCpf)}
+          {input('cpf', 'cpf', {
+            inputMode: 'numeric',
+            placeholder: '000.000.000-00',
+            className: 'input num',
+            onBlur: (event) => {
+              const value = event.currentTarget.value;
+              if (value && !Cpf.isValid(value)) {
+                setErrors((current) => ({ ...current, cpf: t('form.err.cpf') }));
+              }
+            },
+          }, maskCpf)}
         </Field>
         <Field label={t('form.phone')} error={errors.phone} className="sm:col-span-3">
           {input('phone', 'phone', { inputMode: 'tel', placeholder: '(51) 90000-0000', className: 'input num' }, maskPhone)}

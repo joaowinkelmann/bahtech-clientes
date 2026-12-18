@@ -7,6 +7,8 @@ import { DomainError } from '../../../src/Shared/Domain/DomainError';
 
 describe('Cpf', () => {
   it('aceita CPF válido com ou sem máscara e normaliza para dígitos', () => {
+    expect(Cpf.isValid('529.982.247-25')).toBe(true);
+    expect(Cpf.isValid('52998224725')).toBe(true);
     expect(Cpf.create('529.982.247-25').value).toBe('52998224725');
     expect(Cpf.create('52998224725').value).toBe('52998224725');
   });
@@ -19,9 +21,10 @@ describe('Cpf', () => {
     expect(Cpf.create('52998224725').masked).toBe('***.982.247-**');
   });
 
-  it.each(['', '123', '52998224724', '11111111111', '000.000.000-00', 'abc.def.ghi-jk'])(
+  it.each(['', '123', '52998224724', '11111111111', '000.000.000-00', 'abc.def.ghi-jk', 'a52998224725', '529982247250'])(
     'rejeita CPF inválido: "%s"',
     (raw) => {
+      expect(Cpf.isValid(raw)).toBe(false);
       expect(() => Cpf.create(raw)).toThrow(DomainError);
     },
   );

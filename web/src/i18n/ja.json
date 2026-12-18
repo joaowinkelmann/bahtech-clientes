@@ -96,7 +96,7 @@
   "form.saved": "変更を保存しました",
   "form.saveFailed": "保存できませんでした",
   "form.err.name": "顧客名を入力してください",
-  "form.err.cpf": "CPF は 11 桁です",
+  "form.err.cpf": "有効なCPFを入力してください。",
   "form.err.phone": "市外局番付きの電話番号",
   "form.err.cep": "CEP は 8 桁です",
   "form.err.city": "市区町村を入力してください",

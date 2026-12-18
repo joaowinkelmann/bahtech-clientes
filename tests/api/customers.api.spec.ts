@@ -78,6 +78,15 @@ describe('Fluxo de clientes', () => {
     expect(r.json.details.map((d: any) => d.field).sort()).toEqual(['address.city', 'cpf']);
   });
 
+  it('rejeita cadastro com dígito verificador incorreto', async () => {
+    const r = await ctx.call('POST', '/api/customers', {
+      token: mod,
+      body: { ...customerBody, cpf: '529.982.247-24' },
+    });
+    expect(r.status).toBe(422);
+    expect(r.json.details).toEqual([{ field: 'cpf', message: 'CPF inválido' }]);
+  });
+
   it('CPF duplicado = 409', async () => {
     expect((await ctx.call('POST', '/api/customers', { token: mod, body: customerBody })).status).toBe(409);
   });

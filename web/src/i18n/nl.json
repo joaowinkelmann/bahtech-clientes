@@ -96,7 +96,7 @@
   "form.saved": "Wijzigingen opgeslagen",
   "form.saveFailed": "Opslaan mislukt",
   "form.err.name": "Vul de naam van de klant in",
-  "form.err.cpf": "De CPF moet 11 cijfers hebben",
+  "form.err.cpf": "Voer een geldig CPF in.",
   "form.err.phone": "Telefoon met netnummer",
   "form.err.cep": "De CEP moet 8 cijfers hebben",
   "form.err.city": "Vul de plaats in",
