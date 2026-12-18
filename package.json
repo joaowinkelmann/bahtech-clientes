@@ -21,7 +21,7 @@
     "test": "bun test tests",
     "test:cov": "bun test tests --coverage",
     "typecheck": "tsc --noEmit",
-    "i18n:check": "bun scripts/i18n-check.ts"
+    "i18n:check": "bun .scripts/i18n-check.ts"
   },
   "dependencies": {
     "@elysia/cors": "^1.4.3",
