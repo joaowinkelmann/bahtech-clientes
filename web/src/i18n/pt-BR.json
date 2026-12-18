@@ -395,5 +395,9 @@
   "login.withPassword": "Entrar com e-mail e senha",
   "settings.email": "E-mail",
   "settings.emailHint": "Endereço usado para entrar com senha ou link.",
+  "settings.emailConfirmationSent": "Link de confirmação enviado.",
+  "settings.emailConfirm": "Confirmar troca de e-mail",
+  "settings.emailConfirmPrompt": "Você quer alterar o e-mail usado para entrar nesta conta?",
+  "settings.emailConfirmLogin": "Entre na sua conta para confirmar o novo e-mail.",
   "settings.emailSaved": "E-mail salvo"
 }

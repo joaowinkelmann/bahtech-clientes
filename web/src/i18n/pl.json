@@ -395,5 +395,9 @@
   "login.withPassword": "Zaloguj się e-mailem i hasłem",
   "settings.email": "E-mail",
   "settings.emailHint": "Adres do logowania hasłem lub linkiem.",
+  "settings.emailConfirmationSent": "Wysłano link potwierdzający.",
+  "settings.emailConfirm": "Potwierdź zmianę adresu e-mail",
+  "settings.emailConfirmPrompt": "Czy chcesz zmienić adres logowania?",
+  "settings.emailConfirmLogin": "Zaloguj się, aby potwierdzić nowy adres e-mail.",
   "settings.emailSaved": "E-mail zapisany"
 }

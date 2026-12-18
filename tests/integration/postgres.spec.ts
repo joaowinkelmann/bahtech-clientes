@@ -192,16 +192,25 @@ d('Postgres', () => {
     const svc = new UserService(users, new DrizzleAuditLog(db.db));
     const root = { id: 'superadmin', name: 'root', role: Role.SuperAdmin };
     const u = await svc.create(root, { email: 'mail.pg@example.test', name: 'Mail', password: 'senha-forte-123', role: Role.Admin });
-    const me = { id: u.id, name: 'Mail', role: Role.Admin };
-    await svc.setOwnEmail(me, 'Mail@Exemplo.com');
-    expect((await users.findByEmail('MAIL@exemplo.com'))?.id).toBe(u.id);
-    const other = await svc.create(root, { email: 'outro.pg@example.test', name: 'Outro', password: 'senha-forte-123', role: Role.Admin });
-    await expect(svc.setOwnEmail({ id: other.id, name: 'Outro', role: Role.Admin }, 'mail@exemplo.com')).rejects.toThrow();
-
     const links = new DrizzleMagicLinkStore(db.db);
-    await links.create('h'.repeat(64), u.id, new Date(now.getTime() + 60_000), now);
-    expect(await links.consume('h'.repeat(64), now)).toBe(u.id);
+    const until = new Date(+now + 60_000);
+    await links.create('h'.repeat(64), u.id, until, now);
+    expect(await links.consume('h'.repeat(64), now)).toEqual({ userId: u.id, createdAt: now });
     expect(await links.consume('h'.repeat(64), now)).toBeNull();
+
+    const pending = { userId: u.id, oldEmail: u.email, email: 'mail@exemplo.com', hash: 'a'.repeat(64), createdAt: now, expiresAt: until };
+    await links.create('o'.repeat(64), u.id, until, now);
+    expect(await users.requestEmailChange(pending, now)).toBe(true);
+    expect(await users.confirmEmailChange(u.id, pending.hash, until)).toBeNull();
+    expect((await users.findByEmail(u.email))?.id).toBe(u.id);
+    const confirmedAt = new Date(+now + 1);
+    const confirmations = await Promise.all([users.confirmEmailChange(u.id, pending.hash, confirmedAt), users.confirmEmailChange(u.id, pending.hash, confirmedAt)]);
+    expect(confirmations.filter(Boolean)).toEqual([pending]);
+    expect((await users.findByEmail('MAIL@exemplo.com'))?.id).toBe(u.id);
+    expect(await users.findByEmail(u.email)).toBeNull();
+    expect(await links.consume('o'.repeat(64), confirmedAt)).toBeNull();
+    expect(await users.markLogin(u.id, confirmedAt, { issuedAt: now })).toBe(false);
+    expect(await users.markLogin(u.id, confirmedAt, { email: pending.email })).toBe(true);
     await links.create('e'.repeat(64), u.id, new Date(now.getTime() - 1), now);
     expect(await links.consume('e'.repeat(64), now)).toBeNull();
 

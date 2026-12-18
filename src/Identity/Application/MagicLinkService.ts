@@ -54,11 +54,13 @@ export class MagicLinkService {
 
   async verify(token: string, ip: string | null = null): Promise<Actor> {
     if (!/^[\w-]{40,64}$/.test(token ?? '')) throw new AuthError('Link inválido ou expirado');
-    const userId = await this.links.consume(sha256(token), this.now());
-    const actor = userId ? await this.resolveActor(userId) : null;
+    const now = this.now();
+    const link = await this.links.consume(sha256(token), now);
+    if (!link || !(await this.users.markLogin(link.userId, now, { issuedAt: link.createdAt }))) {
+      throw new AuthError('Link inválido ou expirado');
+    }
+    const actor = await this.resolveActor(link.userId);
     if (!actor || actor.role === Role.SuperAdmin) throw new AuthError('Link inválido ou expirado');
-    const user = await this.users.findById(actor.id);
-    if (user) await this.users.save({ ...user, lastLoginAt: this.now() });
     await this.log(actor, 'auth.login', ip, 'magic-link');
     return actor;
   }

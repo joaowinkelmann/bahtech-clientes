@@ -45,6 +45,7 @@ export const users = pgTable('users', {
   passwordHash: text('password_hash').notNull(),
   active: boolean('active').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  emailChangedAt: timestamp('email_changed_at', { withTimezone: true }),
   lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
 });
 
@@ -123,6 +124,15 @@ export const trialInvitations = pgTable('trial_invitations', {
   hash: varchar('hash', { length: 64 }).notNull().unique(),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+});
+
+export const emailChanges = pgTable('email_changes', {
+  userId: uuid('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  oldEmail: varchar('old_email', { length: 254 }).notNull(),
+  email: varchar('email', { length: 254 }).notNull(),
+  hash: varchar('hash', { length: 64 }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
 });
 
 export const magicLinks = pgTable('magic_links', {

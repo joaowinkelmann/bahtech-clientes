@@ -395,5 +395,9 @@
   "login.withPassword": "Inloggen met e-mailadres en wachtwoord",
   "settings.email": "E-mail",
   "settings.emailHint": "Adres om in te loggen met een wachtwoord of een link.",
+  "settings.emailConfirmationSent": "Bevestigingslink verstuurd.",
+  "settings.emailConfirm": "E-mailadres wijzigen",
+  "settings.emailConfirmPrompt": "Wil je je e-mailadres voor aanmelding wijzigen?",
+  "settings.emailConfirmLogin": "Log in om je nieuwe e-mailadres te bevestigen.",
   "settings.emailSaved": "E-mail opgeslagen"
 }

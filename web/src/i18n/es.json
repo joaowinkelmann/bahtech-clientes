@@ -395,5 +395,9 @@
   "login.withPassword": "Entrar con correo y contraseña",
   "settings.email": "Correo electrónico",
   "settings.emailHint": "Correo para iniciar sesión con contraseña o enlace.",
+  "settings.emailConfirmationSent": "Enlace de confirmación enviado.",
+  "settings.emailConfirm": "Confirmar cambio de correo",
+  "settings.emailConfirmPrompt": "¿Quieres cambiar el correo con el que inicias sesión?",
+  "settings.emailConfirmLogin": "Inicia sesión para confirmar tu nuevo correo.",
   "settings.emailSaved": "Correo guardado"
 }

@@ -66,6 +66,18 @@ describe('AuthService', () => {
     expect(a).toMatchObject({ id: admin.id, role: Role.Admin });
   });
 
+  it('preserva a desativação feita enquanto o login estava em andamento', async () => {
+    const account = await userSvc.create(root, { email: 'race@example.test', name: 'Race', password: 'senha-forte-123', role: Role.Admin });
+    const lookup = users.findByEmail.bind(users);
+    users.findByEmail = async (email) => {
+      const snapshot = await lookup(email);
+      await userSvc.setActive(root, account.id, false);
+      return snapshot;
+    };
+    await expect(auth.login(account.email, 'senha-forte-123')).rejects.toThrow();
+    expect(await auth.resolve(account.id)).toBeNull();
+  });
+
   it('usuário desativado não entra', async () => {
     const u = await userSvc.create(root, { email: 'bia@example.test', name: 'Bia', password: 'senha-forte-123', role: Role.Viewer });
     await userSvc.setActive(root, u.id, false);

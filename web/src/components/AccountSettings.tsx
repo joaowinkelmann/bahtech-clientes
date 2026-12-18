@@ -27,8 +27,9 @@ export function Avatar({ session, size = 32 }: { session: Session; size?: number
 }
 
 /** E-mail usado para entrar na conta. */
-function EmailField({ session, onRefresh, toast }: { session: Session; onRefresh: () => void; toast: Toast }) {
+function EmailField({ session, toast }: { session: Session; toast: Toast }) {
   const { t } = useT();
+  const [password, setPassword] = useState('');
   const [email, setEmail] = useState(session.email ?? '');
   const [busy, setBusy] = useState(false);
   useEffect(() => setEmail(session.email ?? ''), [session.email]);
@@ -40,9 +41,10 @@ function EmailField({ session, onRefresh, toast }: { session: Session; onRefresh
         e.preventDefault();
         setBusy(true);
         try {
-          await api.setEmail(email.trim());
-          onRefresh();
-          toast(t('settings.emailSaved'));
+          await api.requestEmailChange(email.trim(), password);
+          setPassword('');
+          setEmail(session.email ?? '');
+          toast(t('settings.emailConfirmationSent'));
         } catch (err) {
           toast(err instanceof Error ? err.message : t('common.failed'), 'error');
         } finally {
@@ -53,10 +55,14 @@ function EmailField({ session, onRefresh, toast }: { session: Session; onRefresh
       <label htmlFor="settings-email" className="text-[13px] font-medium">{t('settings.email')}</label>
       <div className="flex gap-2">
         <input id="settings-email" className="input min-w-0 flex-1" type="email" autoComplete="email" maxLength={254} required value={email} onChange={(e) => setEmail(e.target.value)} />
-        <button className="btn btn-ghost" disabled={busy || !dirty}>
-          {busy ? <LoaderCircle size={14} className="animate-spin" /> : <Mail size={14} />} {t('common.save')}
-        </button>
       </div>
+      {dirty && <>
+        <label htmlFor="settings-email-password" className="text-[13px] font-medium">{t('login.password')}</label>
+        <input id="settings-email-password" className="input" type="password" autoComplete="current-password" maxLength={256} required value={password} onChange={(e) => setPassword(e.target.value)} />
+        <button className="btn btn-ghost justify-self-start" disabled={busy || !password}>
+          {busy ? <LoaderCircle size={14} className="animate-spin" /> : <Mail size={14} />} {t('login.sendLink')}
+        </button>
+      </>}
       <span className="text-[12.5px] text-ink-3">{t('settings.emailHint')}</span>
     </form>
   );
@@ -172,7 +178,7 @@ export function AccountSettings(props: {
                   </button>
                 )}
               </div>
-              {props.session.actor.role !== 'SUPERADMIN' && <EmailField session={props.session} onRefresh={props.onRefresh} toast={props.toast} />}
+              {props.session.actor.role !== 'SUPERADMIN' && <EmailField session={props.session} toast={props.toast} />}
             </div>
           )}
 

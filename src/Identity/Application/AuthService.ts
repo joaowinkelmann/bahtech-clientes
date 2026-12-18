@@ -73,9 +73,8 @@ export class AuthService {
     } else {
       const u = await this.users.findByEmail(email);
       const ok = await Bun.password.verify(password ?? '', u?.passwordHash ?? this.dummyHash);
-      if (u && ok && u.active && portal !== 'platform') {
-        actor = await this.toActor(u, new Date(now));
-        await this.users.save({ ...u, lastLoginAt: new Date(now) });
+      if (u && ok && u.active && portal !== 'platform' && await this.users.markLogin(u.id, new Date(now), { email: u.email })) {
+        actor = await this.resolve(u.id);
       }
     }
 

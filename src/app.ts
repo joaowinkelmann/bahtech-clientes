@@ -11,8 +11,9 @@ import { customerRoutes } from './Customers/Interfaces/CustomerRoutes';
 import { authRoutes } from './Identity/Interfaces/AuthRoutes';
 import { userRoutes } from './Identity/Interfaces/UserRoutes';
 import { profileRoutes } from './Identity/Interfaces/ProfileRoutes';
-import { mcpRoutes } from './Mcp/Interfaces/McpRoutes';
+import { mcpOpenApi, mcpRoutes } from './Mcp/Interfaces/McpRoutes';
 import { toHttpError } from './Shared/Interfaces/Http';
+import { operation } from './Shared/Interfaces/OpenApi';
 import { adminRoutes, metricsRoute } from './System/Interfaces/AdminRoutes';
 import { systemRoutes } from './System/Interfaces/SystemRoutes';
 
@@ -130,6 +131,8 @@ export function createApp(c: Container, opts: { webDist?: string } = {}) {
     .use(
       openapi({
         path: '/api/docs',
+        // /customers/export.csv é uma rota da API, apesar da extensão.
+        exclude: { staticFile: false },
         scalar: { url: `${c.config.basePath}/api/docs/json` },
         documentation: {
           info: {
@@ -138,7 +141,13 @@ export function createApp(c: Container, opts: { webDist?: string } = {}) {
             version: c.config.version.version,
           },
           servers: [{ url: c.config.basePath || '/' }],
-          components: { securitySchemes: { bearer: { type: 'http', scheme: 'bearer' } } },
+          paths: { '/mcp': mcpOpenApi },
+          components: { securitySchemes: {
+            bearer: { type: 'http', scheme: 'bearer', description: 'JWT emitido pelo login. Tokens OAuth e API keys também são aceitos em /mcp.' },
+            sessionCookie: { type: 'apiKey', in: 'cookie', name: 'bt_session', description: 'Cookie HttpOnly da sessão web.' },
+            metricsToken: { type: 'http', scheme: 'bearer', description: 'Token configurado em METRICS_TOKEN.' },
+            mercadoPagoSignature: { type: 'apiKey', in: 'header', name: 'x-signature', description: 'Assinatura HMAC da notificação do Mercado Pago.' },
+          } },
         },
       }),
     )
@@ -150,7 +159,12 @@ export function createApp(c: Container, opts: { webDist?: string } = {}) {
         console.warn(JSON.stringify({ msg: 'csp-violation', directive: r['violated-directive'] ?? r['effective-directive'], blocked: r['blocked-uri'], source: r['source-file'] }));
       } catch { /* relatório malformado: ignora */ }
       set.status = 204;
-    }, { parse: 'none', detail: { hide: true } })
+    }, { parse: 'none', detail: {
+      ...operation('Sistema', 'Receber relatório de CSP',
+        'Recebe relatórios de violação da política de conteúdo enviados pelo navegador. O registro guarda um resumo e limita o conteúdo lido para análise.', 'pub',
+        { 204: 'Relatório recebido.' }),
+      requestBody: { content: { 'application/csp-report': { schema: { type: 'object' } } } },
+    } })
     .use(systemRoutes(c))
     .use(authRoutes(c))
     .use(customerRoutes(c))
@@ -185,7 +199,7 @@ export function createApp(c: Container, opts: { webDist?: string } = {}) {
       // no-transform: impede a Cloudflare de injetar scripts (beacon, detecção de bots) que a CSP bloquearia.
       set.headers['Cache-Control'] = 'no-cache, no-transform';
       return index;
-    });
+    }, { detail: { hide: true } });
   }
   return app;
 }

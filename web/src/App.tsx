@@ -53,6 +53,21 @@ function Root() {
   const { t } = useT();
   const platform = location.pathname === url('/admin');
   const [magicToken, setMagicToken] = useState(() => platform ? null : magicFromHash());
+  const [emailChangeToken, setEmailChangeToken] = useState<string | null>(null);
+  const [emailChangeBusy, setEmailChangeBusy] = useState(false);
+  const [emailChangeResult, setEmailChangeResult] = useState<{ text: string; ok: boolean } | null>(null);
+  useEffect(() => {
+    const read = () => {
+      const match = location.hash.match(/^#email-change=([A-Za-z0-9_-]{43})$/);
+      if (!match) return;
+      history.replaceState(history.state, '', location.pathname + location.search);
+      setEmailChangeToken(match[1]!);
+      setEmailChangeResult(null);
+    };
+    read();
+    window.addEventListener('hashchange', read);
+    return () => window.removeEventListener('hashchange', read);
+  }, []);
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   useEffect(() => {
     let active = true;
@@ -96,10 +111,36 @@ function Root() {
     };
   }, [loggedIn]);
   if (session === undefined || redirectToPlatform) return <div className="grid min-h-dvh place-items-center text-ink-3" role="status" aria-label={t('app.loading')}><LoaderCircle className="animate-spin" /></div>;
-  if (!session || (platform && session.actor.role !== 'SUPERADMIN')) return <Login key={magicToken} platform={platform} magicToken={magicToken} onLogin={(result) => { setMagicToken(null); setSession(result); }} />;
+  if (!session || (platform && session.actor.role !== 'SUPERADMIN')) return <Login key={magicToken} platform={platform} magicToken={magicToken} emailChangePending={!!emailChangeToken} onLogin={(result) => { setMagicToken(null); setSession(result); }} />;
   return (
     <>
       {platform ? <Platform onLogout={() => setSession(null)} /> : <Backoffice session={session} onLogout={() => setSession(null)} onRefresh={() => api.me().then(setSession).catch(() => {})} />}
+      {!platform && <Dialog
+        open={Boolean(emailChangeToken || emailChangeResult)}
+        onClose={() => {
+          if (emailChangeBusy) return;
+          setEmailChangeToken(null);
+          setEmailChangeResult(null);
+        }}
+        title={t('settings.emailConfirm')}
+        footer={!emailChangeResult && <button type="button" className="btn btn-primary" disabled={emailChangeBusy} onClick={async () => {
+          if (!emailChangeToken) return;
+          setEmailChangeBusy(true);
+          try {
+            const { email } = await api.confirmEmailChange(emailChangeToken);
+            setSession((current) => current && { ...current, email });
+            setEmailChangeResult({ text: t('settings.emailSaved'), ok: true });
+          } catch (error) {
+            setEmailChangeResult({ text: error instanceof Error ? error.message : t('common.failed'), ok: false });
+          } finally {
+            setEmailChangeBusy(false);
+          }
+        }}>{t('settings.emailConfirm')}</button>}
+      >
+        {emailChangeResult
+          ? <p role={emailChangeResult.ok ? 'status' : 'alert'}>{emailChangeResult.text}</p>
+          : <p>{t('settings.emailConfirmPrompt')}</p>}
+      </Dialog>}
       <VersionBadge />
     </>
   );
@@ -136,7 +177,7 @@ function Platform({ onLogout }: { onLogout: () => void }) {
 const magicFromHash = () => location.hash.match(/^#magic=([A-Za-z0-9_-]{20,128})$/)?.[1] ?? null;
 const trialFromHash = () => location.hash.match(/^#trial=([A-Za-z0-9_-]{43})$/)?.[1] ?? null;
 
-function Login({ platform, magicToken, onLogin }: { platform: boolean; magicToken: string | null; onLogin: (s: Session) => void }) {
+function Login({ platform, magicToken, emailChangePending, onLogin }: { platform: boolean; magicToken: string | null; emailChangePending: boolean; onLogin: (s: Session) => void }) {
   const { t } = useT();
   const [selectedMode, setMode] = useState<'password' | 'email' | null>(null);
   const [magicEnabled, setMagicEnabled] = useState(false);
@@ -313,7 +354,8 @@ function Login({ platform, magicToken, onLogin }: { platform: boolean; magicToke
             ) : (
               <>
                 <h1 className="text-[22px] font-semibold tracking-[-0.02em]">{t(platform ? 'console.title' : 'login.title')}</h1>
-                {!platform && <p className="mt-1 text-ink-2">{mode === 'email' ? t('login.emailSubtitle') : t('login.subtitle')}</p>}
+                {emailChangePending && <p className="mt-1 text-ink-2">{t('settings.emailConfirmLogin')}</p>}
+                {!emailChangePending && !platform && <p className="mt-1 text-ink-2">{mode === 'email' ? t('login.emailSubtitle') : t('login.subtitle')}</p>}
                 <div className="mt-6 grid gap-4">
                   {mode === 'email' ? (
                     <Field label={t('login.email')}>

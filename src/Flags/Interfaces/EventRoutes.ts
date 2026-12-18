@@ -1,4 +1,5 @@
 import { Elysia } from 'elysia';
+import { operation } from '../../Shared/Interfaces/OpenApi';
 import type { Container } from '../../container';
 import { authPlugin } from '../../Identity/Interfaces/AuthPlugin';
 
@@ -45,4 +46,6 @@ export const eventRoutes = (c: Container) =>
     return new Response(stream, {
       headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-cache, no-transform', 'x-accel-buffering': 'no' },
     });
-  }, { detail: { tags: ['Console'], summary: 'Eventos em tempo real (SSE): mudanças de flags e canais' } });
+  }, { detail: operation("Sistema", "Acompanhar mudanças de configuração",
+        "Abre conexão SSE. Eventos flags avisam quando a sessão deve reavaliar flags, planos e canais.", "session",
+        { 200: "Fluxo text/event-stream." }, ['text/event-stream']) });

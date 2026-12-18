@@ -1,3 +1,7 @@
+import type { EmailOutbox } from '../../Messaging/Application/EmailOutbox';
+import { emailChangeMessage } from '../../Messaging/Domain/Templates';
+import { newMagicToken, sha256 } from '../Domain/MagicLink';
+import { AuthError } from './AuthService';
 import type { AuditLog } from '../../Audit/Domain/AuditEntry';
 import { isChannel, type ReleaseChannel } from '../../Flags/Domain/FeatureFlag';
 import { isPlan, Plan } from '../../Billing/Domain/Plan';
@@ -19,7 +23,9 @@ export class UserService {
   constructor(
     private readonly users: UserRepository,
     private readonly audit: AuditLog,
-    private readonly opts: { reserved?: string[]; trialPolicy?: () => Promise<{ plan: Plan; endsAt: Date } | null>; onEntitlementChange?: () => void } = {},
+    private readonly opts: { reserved?: string[]; trialPolicy?: () => Promise<{ plan: Plan; endsAt: Date } | null>; onEntitlementChange?: () => void; emailChange?: {
+      outbox: Pick<EmailOutbox, 'queue'>; publicUrl: string; minutes: number; now?: () => Date;
+    } } = {},
   ) {}
 
   async list(actor: Actor): Promise<UserView[]> {
@@ -74,17 +80,38 @@ export class UserService {
     return view;
   }
 
-  /** Altera o endereço usado para entrar com senha ou link mágico. */
-  async setOwnEmail(actor: Actor, raw: string): Promise<string> {
-    if (actor.role === Role.SuperAdmin) throw new ForbiddenError('O superadmin entra só com a senha do .env');
+  async requestEmailChange(actor: Actor, raw: string, password: string): Promise<void> {
+    const options = this.opts.emailChange;
+    if (actor.role === Role.SuperAdmin || !options) throw new ForbiddenError('Alteração de e-mail indisponível');
     const user = await this.users.findById(actor.id);
-    if (!user) throw new NotFoundError('Usuário não encontrado');
+    if (!user?.active) throw new NotFoundError('Usuário não encontrado');
+    if (!(await Bun.password.verify(password, user.passwordHash))) throw new AuthError('Senha atual inválida');
     const email = validateEmail(raw);
     if (this.opts.reserved?.includes(email)) throw new DomainError('Este e-mail é reservado', 'email');
-    const other = await this.users.findByEmail(email);
-    if (other && other.id !== user.id) throw new ConflictError('E-mail já usado por outro usuário', 'email');
-    await this.users.save({ ...user, email });
-    return email;
+    if (await this.users.findByEmail(email)) throw new ConflictError('E-mail já cadastrado', 'email');
+    const now = options.now?.() ?? new Date();
+    const token = newMagicToken();
+    const saved = await this.users.requestEmailChange({
+      userId: user.id, oldEmail: user.email, email, hash: sha256(token), createdAt: now,
+      expiresAt: new Date(+now + options.minutes * 60_000),
+    }, new Date(+now - 60_000));
+    if (!saved) throw new AuthError('Aguarde um minuto para enviar outro link', 429);
+    await options.outbox.queue('email_change', emailChangeMessage({
+      to: email, link: `${options.publicUrl}/#email-change=${token}`, minutes: options.minutes,
+    }));
+  }
+
+  async confirmEmailChange(actor: Actor, token: string): Promise<string> {
+    if (actor.role === Role.SuperAdmin) throw new ForbiddenError('Alteração de e-mail indisponível');
+    if (!/^[\w-]{43}$/.test(token)) throw new DomainError('Link inválido ou expirado', 'token');
+    const now = this.opts.emailChange?.now?.() ?? new Date();
+    const change = await this.users.confirmEmailChange(actor.id, sha256(token), now);
+    if (!change) throw new DomainError('Link inválido, expirado ou e-mail indisponível', 'token');
+    await this.audit.record({
+      at: now, actor, action: 'user.email_changed', entityType: 'user', entityId: actor.id,
+      before: null, after: null, changes: ['email'], reason: null, via: 'web', ip: null,
+    });
+    return change.email;
   }
 
   async emailOf(id: string): Promise<string | null> {
@@ -98,7 +125,7 @@ export class UserService {
     if (actor.role !== Role.SuperAdmin && u.createdBy !== actor.id) throw new NotFoundError('Usuário não encontrado');
     if (!canManageRole(actor.role, u.role)) throw new ForbiddenError();
     const before = toUserView(u);
-    await this.users.save({ ...u, active });
+    await this.users.update(u.id, { active });
     const after = { ...before, active };
     await this.log(actor, active ? 'user.enabled' : 'user.disabled', id, before, after);
     return after;
@@ -109,7 +136,7 @@ export class UserService {
     if (!isPlan(plan)) throw new DomainError('Plano inválido', 'plan');
     const u = await this.users.findById(id);
     if (!u) throw new NotFoundError('Usuário não encontrado');
-    await this.users.save({ ...u, plan });
+    await this.users.update(u.id, { plan });
     await this.audit.record({
       at: new Date(), actor, action: 'user.plan_changed', entityType: 'user', entityId: id,
       before: { plan: u.plan }, after: { plan }, changes: ['plan'], reason: null, via: 'web', ip: null,
@@ -128,7 +155,7 @@ export class UserService {
     const all = await this.users.list();
     const account = all.find((u) => u.id === accountId);
     if (!account) throw new NotFoundError('Conta não encontrada');
-    for (const u of [account, ...all.filter((x) => x.createdBy === accountId)]) await this.users.save({ ...u, releaseChannel: channel });
+    for (const u of [account, ...all.filter((x) => x.createdBy === accountId)]) await this.users.update(u.id, { releaseChannel: channel });
     await this.audit.record({
       at: new Date(), actor, action: 'user.channel_changed', entityType: 'user', entityId: accountId,
       before: { channel: account.releaseChannel }, after: { channel }, changes: ['releaseChannel'], reason: null, via: 'web', ip: null,

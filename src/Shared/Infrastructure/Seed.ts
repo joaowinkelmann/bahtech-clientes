@@ -1,4 +1,5 @@
 import { buildContainer } from '../../container';
+import { validatePassword } from '../../Identity/Domain/User';
 import { Role } from '../../Identity/Domain/Role';
 import { loadConfig } from './Config';
 import { migrate } from './Migrate';
@@ -26,6 +27,7 @@ const DEMO = [
 ] as const;
 
 if (import.meta.main) {
+  const password = validatePassword(process.env.DEMO_PASSWORD ?? '', 'DEMO_PASSWORD');
   const config = loadConfig();
   if (config.persistence === 'postgres') await migrate(config.databaseUrl);
   const c = await buildContainer(config);
@@ -49,7 +51,6 @@ if (import.meta.main) {
     console.log(`seed: ${ids.length} clientes de demonstração`);
   }
   // Uma conta (admin) por plano, para ver as diferenças na tela. Moderador e leitor pertencem à conta Enterprise.
-  const password = process.env.DEMO_PASSWORD ?? 'demo-senha-123';
   const list = async () => c.users.list(root);
   const accounts = [
     ['admin.demo', 'Admin Demo', 'FREE'],

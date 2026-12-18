@@ -395,5 +395,9 @@
   "login.withPassword": "使用邮箱和密码登录",
   "settings.email": "邮箱",
   "settings.emailHint": "用于通过密码或链接登录的电子邮件地址。",
+  "settings.emailConfirmationSent": "确认链接已发送。",
+  "settings.emailConfirm": "确认更改电子邮件",
+  "settings.emailConfirmPrompt": "要更改登录邮箱吗？",
+  "settings.emailConfirmLogin": "请登录以确认新邮箱。",
   "settings.emailSaved": "邮箱已保存"
 }

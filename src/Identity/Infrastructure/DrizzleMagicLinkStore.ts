@@ -11,8 +11,8 @@ export class DrizzleMagicLinkStore implements MagicLinkStore {
     await this.db.insert(t).values({ hash, userId, expiresAt, createdAt });
   }
   async consume(hash: string, now: Date) {
-    const [r] = await this.db.delete(t).where(and(eq(t.hash, hash), gt(t.expiresAt, now))).returning({ userId: t.userId });
+    const [r] = await this.db.delete(t).where(and(eq(t.hash, hash), gt(t.expiresAt, now))).returning({ userId: t.userId, createdAt: t.createdAt });
     if (!r) await this.db.delete(t).where(eq(t.hash, hash));
-    return r?.userId ?? null;
+    return r ?? null;
   }
 }

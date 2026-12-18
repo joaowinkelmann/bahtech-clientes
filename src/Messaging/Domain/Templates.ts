@@ -34,3 +34,13 @@ export function trialInvitationEmail(p: { to: string; link: string; minutes: num
     html: layout(subject, '<p>Confirme seu e-mail para iniciar a avaliação gratuita.</p>', { label: 'Concluir cadastro', href: p.link }, note),
   };
 }
+
+export function emailChangeMessage(p: { to: string; link: string; minutes: number }): EmailMessage {
+  const subject = 'Confirme o novo e-mail do Bahtech Clientes';
+  const note = `O link vale ${p.minutes} minutos. Entre na mesma conta para confirmar. Se não pediu a alteração, ignore a mensagem.`;
+  return {
+    to: p.to, subject,
+    text: `Confirme o novo endereço de login:\n${p.link}\n\n${note}`,
+    html: layout(subject, '<p>Confirme o novo endereço de login.</p>', { label: 'Confirmar e-mail', href: p.link }, note),
+  };
+}

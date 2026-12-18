@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'bun:test';
+import { beforeAll, describe, expect, it } from 'bun:test';
 import { FlagdProvider } from '@openfeature/flagd-provider';
 import { InMemoryAuditLog } from '../../src/Audit/Infrastructure/InMemoryAuditLog';
 import { FlagService } from '../../src/Flags/Application/FlagService';
@@ -10,11 +10,14 @@ const port = process.env.TEST_FLAGD_PORT;
 const d = port ? describe : describe.skip;
 
 d('flagd (flags como código)', () => {
-  const svc = new FlagService(
-    new InMemoryFlagStore(),
-    new InMemoryAuditLog(),
-    new FlagdProvider({ host: process.env.TEST_FLAGD_HOST ?? '127.0.0.1', port: Number(port), resolverType: 'rpc' }),
-  );
+  let svc: FlagService;
+  beforeAll(() => {
+    svc = new FlagService(
+      new InMemoryFlagStore(),
+      new InMemoryAuditLog(),
+      new FlagdProvider({ host: process.env.TEST_FLAGD_HOST ?? '127.0.0.1', port: Number(port), resolverType: 'rpc' }),
+    );
+  });
 
   it('aplica o targeting por papel e plano do arquivo versionado', async () => {
     const admin = await svc.evaluate({ id: 'a', name: 'A', role: Role.Admin, plan: 'ENTERPRISE' });

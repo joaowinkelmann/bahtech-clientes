@@ -395,5 +395,9 @@
   "login.withPassword": "Accedi con email e password",
   "settings.email": "Email",
   "settings.emailHint": "Indirizzo usato per accedere con password o link.",
+  "settings.emailConfirmationSent": "Link di conferma inviato.",
+  "settings.emailConfirm": "Conferma cambio email",
+  "settings.emailConfirmPrompt": "Vuoi cambiare l’indirizzo di accesso?",
+  "settings.emailConfirmLogin": "Accedi per confermare il nuovo indirizzo.",
   "settings.emailSaved": "Email salvata"
 }

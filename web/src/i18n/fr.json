@@ -395,5 +395,9 @@
   "login.withPassword": "Se connecter avec une adresse e-mail et un mot de passe",
   "settings.email": "E-mail",
   "settings.emailHint": "Adresse utilisée pour se connecter avec un mot de passe ou un lien.",
+  "settings.emailConfirmationSent": "Lien de confirmation envoyé.",
+  "settings.emailConfirm": "Confirmer le changement d’adresse",
+  "settings.emailConfirmPrompt": "Voulez-vous modifier votre adresse de connexion ?",
+  "settings.emailConfirmLogin": "Connectez-vous pour confirmer votre nouvelle adresse.",
   "settings.emailSaved": "E-mail enregistré"
 }

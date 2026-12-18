@@ -19,15 +19,31 @@ export interface UserRecord {
   active: boolean;
   createdAt: Date;
   lastLoginAt: Date | null;
+  emailChangedAt?: Date | null;
 }
 
-export type UserView = Omit<UserRecord, 'passwordHash'>;
+export type UserView = Omit<UserRecord, 'passwordHash' | 'emailChangedAt'>;
+
+export type UserUpdate = Partial<Pick<UserRecord, 'active' | 'plan' | 'trialPlan' | 'trialEndsAt' | 'releaseChannel'>>;
+
+export interface EmailChange {
+  userId: string;
+  oldEmail: string;
+  email: string;
+  hash: string;
+  createdAt: Date;
+  expiresAt: Date;
+}
 
 export interface UserRepository {
   findById(id: string): Promise<UserRecord | null>;
   /** Busca sem diferenciar maiúsculas (o e-mail já vem normalizado). */
   findByEmail(email: string): Promise<UserRecord | null>;
   save(user: UserRecord): Promise<void>;
+  update(id: string, changes: UserUpdate): Promise<void>;
+  markLogin(id: string, at: Date, proof: { email: string } | { issuedAt: Date }): Promise<boolean>;
+  requestEmailChange(change: EmailChange, cooldownStart: Date): Promise<boolean>;
+  confirmEmailChange(id: string, hash: string, now: Date): Promise<EmailChange | null>;
   list(): Promise<UserRecord[]>;
 }
 
@@ -48,4 +64,4 @@ export function validatePassword(p: string, field = 'password', min = 12): strin
   return p;
 }
 
-export const toUserView = ({ passwordHash: _omit, ...rest }: UserRecord): UserView => rest;
+export const toUserView = ({ passwordHash: _omit, emailChangedAt: _changed, ...rest }: UserRecord): UserView => rest;

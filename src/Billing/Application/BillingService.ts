@@ -211,7 +211,7 @@ export class BillingService {
     if (!account) throw new NotFoundError('Conta não encontrada');
     const updated = fn(account);
     for (const u of [account, ...all.filter((x) => x.createdBy === accountId)]) {
-      await this.users.save({ ...u, plan: updated.plan, trialPlan: updated.trialPlan, trialEndsAt: updated.trialEndsAt });
+      await this.users.update(u.id, { plan: updated.plan, trialPlan: updated.trialPlan, trialEndsAt: updated.trialEndsAt });
     }
   }
 

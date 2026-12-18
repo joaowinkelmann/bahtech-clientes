@@ -395,5 +395,9 @@
   "login.withPassword": "Mit E-Mail und Passwort anmelden",
   "settings.email": "E-Mail",
   "settings.emailHint": "E-Mail-Adresse für die Anmeldung mit Passwort oder Link.",
+  "settings.emailConfirmationSent": "Bestätigungslink gesendet.",
+  "settings.emailConfirm": "E-Mail-Änderung bestätigen",
+  "settings.emailConfirmPrompt": "Möchtest du deine Anmeldeadresse ändern?",
+  "settings.emailConfirmLogin": "Melde dich an, um die neue E-Mail-Adresse zu bestätigen.",
   "settings.emailSaved": "E-Mail gespeichert"
 }

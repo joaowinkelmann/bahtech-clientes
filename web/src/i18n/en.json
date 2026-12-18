@@ -395,5 +395,9 @@
   "login.withPassword": "Sign in with email and password",
   "settings.email": "Email",
   "settings.emailHint": "Address used to sign in with a password or a link.",
+  "settings.emailConfirmationSent": "Confirmation link sent.",
+  "settings.emailConfirm": "Confirm email change",
+  "settings.emailConfirmPrompt": "Do you want to update your sign-in email?",
+  "settings.emailConfirmLogin": "Sign in to confirm your new email.",
   "settings.emailSaved": "Email saved"
 }

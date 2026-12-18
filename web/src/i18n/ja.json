@@ -395,5 +395,9 @@
   "login.withPassword": "メールアドレスとパスワードでログイン",
   "settings.email": "メールアドレス",
   "settings.emailHint": "パスワードまたはリンクでのログインに使うメールアドレスです。",
+  "settings.emailConfirmationSent": "確認リンクを送信しました。",
+  "settings.emailConfirm": "メールアドレスの変更を確認",
+  "settings.emailConfirmPrompt": "ログイン用メールアドレスを変更しますか？",
+  "settings.emailConfirmLogin": "ログインして新しいメールアドレスを確認してください。",
   "settings.emailSaved": "メールアドレスを保存しました"
 }
