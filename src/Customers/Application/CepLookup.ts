@@ -16,6 +16,7 @@ export interface CepLookup {
 /** Valida o CEP e guarda resultados em cache (CEP muda raramente). */
 export class CachedCepLookup implements CepLookup {
   private cache = new Map<string, { at: number; value: CepResult | null }>();
+  // Guarda o resultado por 24hrs em cache
   constructor(private readonly inner: CepLookup, private readonly ttlMs = 24 * 3600_000, private readonly max = 5000) {}
 
   async find(raw: string) {

@@ -557,7 +557,7 @@ function Backoffice({ session, onLogout, onRefresh }: { session: Session; onLogo
         </div>
       </section>
 
-      <nav className="-mx-4 mt-6 flex gap-1 overflow-x-auto border-b border-line px-4 sm:mx-0 sm:px-0" aria-label={t('tabs.aria')}>
+      <nav className="-mx-4 mt-6 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line px-4 sm:mx-0 sm:px-0" aria-label={t('tabs.aria')}>
         {TABS.map((key) => {
           const active = tab === key;
           const n = count(key);
@@ -566,7 +566,7 @@ function Backoffice({ session, onLogout, onRefresh }: { session: Session; onLogo
               key={key}
               onClick={() => setTab(key)}
               aria-current={active}
-              className={`-mb-px flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-[13.5px] font-medium transition-colors ${
+              className={`flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-[13.5px] font-medium transition-colors ${
                 active ? 'border-brand text-ink' : 'border-transparent text-ink-3 hover:text-ink-2'
               }`}
             >
