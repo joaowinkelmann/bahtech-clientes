@@ -292,7 +292,6 @@ function Login({ platform, magicToken, emailChangePending, onLogin }: { platform
               }
             }}
           >
-            <img src="./icon.svg" alt="" width={32} height={32} className="mb-5 size-8" />
             {trialStep ? (
               <div className="grid gap-4">
                 <h1 className="text-[22px] font-semibold tracking-[-0.02em]">{t(trialStep === 'complete' ? 'trial.complete' : 'trial.start')}</h1>
@@ -493,10 +492,7 @@ function Backoffice({ session, onLogout, onRefresh }: { session: Session; onLogo
   return (
     <div className="mx-auto flex min-h-[calc(100dvh-56px)] max-w-[1240px] flex-col px-4 pb-6 sm:px-6">
       <header className="flex items-center justify-between gap-3 py-4">
-        <div className="flex items-center gap-2.5">
-          <img src="./icon.svg" alt="" className="size-7" />
-          <span className="text-[15px] font-semibold tracking-[-0.01em]">{t('app.name')}</span>
-        </div>
+        <span className="text-[15px] font-semibold tracking-[-0.01em]">{t('app.name')}</span>
         <div className="flex items-center gap-2">
           {isAccount && (session.actor.contractedPlan ?? session.plan) !== 'ENTERPRISE' && (
             <button className="btn btn-ghost btn-sm text-brand-ink" onClick={() => setUpgradeOpen(true)} aria-label={t('header.upgrade')}>
